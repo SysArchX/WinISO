@@ -1,19 +1,14 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: WinIso-NG
-Upstream-Contact: https://github.com/SysArchX/WinIso-NG/issues
-Source: https://github.com/SysArchX/WinIso-NG
+Upstream-Name: WinISO
+Upstream-Contact: https://github.com/SysArchX/WinISO/issues
+Source: https://github.com/SysArchX/WinISO
 
 Files: *
-Copyright: 2019-2026 WinIso-NG contributors
+Copyright: 2019-2026 WinISO contributors
            2019 WaxyMocha
            2017 slacka et al.
            2013 Colin GILLE / congelli501
 License: GPL-3+
-
-Files: src/WinIso/data/fonts/*
-Copyright: 2018 The Orbitron Project Authors
-           2014 The Rajdhani Project Authors
-License: OFL-1.1
 
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify
@@ -32,15 +27,9 @@ License: GPL-3+
  On Debian systems the full text of the GNU General Public License version 3
  can be found in /usr/share/common-licenses/GPL-3.
 
-License: OFL-1.1
- This Font Software is licensed under the SIL Open Font License, Version 1.1.
- The licence text is installed with the fonts in
- /usr/share/doc/winiso-ng/fonts/OFL.txt and is also available at
- https://scripts.sil.org/OFL
-
 Comment:
- WinIso-NG is an independent fork of WoeUSB-ng (GPL-3+), which in turn is a
+ WinISO is an independent fork of WoeUSB-ng (GPL-3+), which in turn is a
  Python rewrite of the original WoeUSB and WinUSB tools.
- The interface is inspired by the layout of Rufus (GPL-3+, by Pete Batard),
- but WinIso-NG shares no source code with it: everything was written from
- scratch in Python for Linux.
+ The interface is inspired by the layout of Rufus (GPL-3+, by Pete Batard)
+ and follows the GNOME Human Interface Guidelines, but WinISO shares no
+ source code with Rufus: everything was written in Python.

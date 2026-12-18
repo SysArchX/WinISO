@@ -17,12 +17,12 @@ import WinIso.miscellaneous as miscellaneous
 
 _ = miscellaneous.i18n
 
-application_name = 'WinIso-NG'
+application_name = 'WinISO'
 application_version = miscellaneous.__version__
 DEFAULT_NEW_FS_LABEL = 'Windows USB'
 
-application_site_url = 'https://github.com/SysArchX/WinIso-NG'
-application_copyright_declaration = "Copyright © Colin GILLE / congelli501 2013\nCopyright © slacka et.al. 2017\nWinIso-NG fork maintained by SysArchX"
+application_site_url = 'https://github.com/SysArchX/WinISO'
+application_copyright_declaration = "Copyright © Colin GILLE / congelli501 2013\nCopyright © slacka et.al. 2017\nWinISO fork maintained by SysArchX"
 application_copyright_notice = application_name + " is free software licensed under the GNU General Public License version 3(or any later version of your preference) that gives you THE 4 ESSENTIAL FREEDOMS\nhttps://www.gnu.org/philosophy/"
 
 #: Increase verboseness, provide more information when required
@@ -172,11 +172,18 @@ def main(source_fs_mountpoint, target_fs_mountpoint, source_media, target_media,
     target_system = target_system.upper()
     target_filesystem_type = target_filesystem_type.upper()
 
-    command_mkdosfs, command_mkntfs, command_grubinstall = utils.check_runtime_dependencies(application_name)
+    requires_grub = (image_mode not in ("DD", "NONE")
+                     and not skip_legacy_bootloader
+                     and partition_scheme != "GPT"
+                     and not target_system.startswith("UEFI"))
+    command_mkdosfs, command_mkntfs, command_grubinstall = utils.check_runtime_dependencies(
+        application_name, require_grub=requires_grub)
     if command_grubinstall == "grub-install":
         name_grub_prefix = "grub"
-    else:
+    elif command_grubinstall == "grub2-install":
         name_grub_prefix = "grub2"
+    else:
+        name_grub_prefix = "grub"
 
     utils.print_with_color(application_name + " v" + application_version)
     utils.print_with_color("==============================")
@@ -342,6 +349,11 @@ def run_bad_blocks_check(target_device):
     :return: 0 - no bad blocks; 1 - bad blocks found or the test failed
     """
     utils.print_with_color(_("Checking {0} for bad blocks, this destroys all data on it...").format(target_device), "green")
+
+    if shutil.which("badblocks") is None:
+        utils.print_with_color(_("Error: badblocks command not found!"), "red")
+        utils.print_install_hint("badblocks")
+        return 1
 
     process = subprocess.Popen(["badblocks", "-wsv", target_device], stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT)
@@ -518,7 +530,8 @@ def split_install_wim(source_fs_mountpoint, target_fs_mountpoint, part_size_mib=
     if command is None:
         utils.print_with_color(_(
             "Error: install.wim is larger than 4 GiB and wimlib-imagex is not installed. "
-            "Install the wimtools package, or choose NTFS, exFAT or UDF as the target filesystem."), "red")
+            "Install wimlib, or choose NTFS, exFAT or UDF as the target filesystem."), "red")
+        utils.print_install_hint("wimlib")
         return 1
 
     target_directory = os.path.join(target_fs_mountpoint, "sources")
@@ -632,11 +645,12 @@ def inspect_image(image_path):
     """
     info = {"is_windows": False, "install_wim_size": 0, "has_efi_boot": False, "has_bootmgr": False}
 
-    if shutil.which("7z") is None or not os.path.isfile(image_path):
+    seven_zip = utils.find_7z_command()
+    if seven_zip is None or not os.path.isfile(image_path):
         return info
 
     try:
-        listing = subprocess.run(["7z", "l", "-slt", "-bd", image_path], stdout=subprocess.PIPE,
+        listing = subprocess.run([seven_zip, "l", "-slt", "-bd", image_path], stdout=subprocess.PIPE,
                                  stderr=subprocess.DEVNULL).stdout.decode("utf-8", "replace")
     except OSError:
         return info

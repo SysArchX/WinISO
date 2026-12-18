@@ -101,7 +101,13 @@ def support_windows_7_uefi_boot(source_fs_mountpoint, target_fs_mountpoint):
 
     os.makedirs(efi_boot_directory, exist_ok=True)
 
-    bootloader = subprocess.run(["7z",
+    seven_zip = utils.find_7z_command()
+    if seven_zip is None:
+        utils.print_with_color(_("Error: 7z is not installed, the Windows 7 UEFI workaround was skipped."), "yellow")
+        utils.print_install_hint("7z")
+        return 0
+
+    bootloader = subprocess.run([seven_zip,
                                  "e",
                                  "-so",
                                  source_fs_mountpoint + "/sources/install.wim",

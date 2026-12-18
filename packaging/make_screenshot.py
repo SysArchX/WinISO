@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the WinIso-NG window and save a screenshot of it.
+"""Render the WinISO window and save a screenshot of it.
 
 Usage (from the repository root, inside a graphical session):
 
@@ -23,7 +23,7 @@ OUTPUT = sys.argv[1] if len(sys.argv) > 1 else "doc/screenshot.png"
 
 
 def main():
-    frame = gui.MainFrame("WinIso-NG", wx.DefaultPosition, wx.Size(780, 726))
+    frame = gui.MainFrame("WinISO", wx.DefaultPosition, wx.Size(780, 726))
     frame.SetMinSize(wx.Size(680, 520))
     frame.Show(True)
     frame.scroller.FitInside()

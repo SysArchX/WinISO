@@ -1,0 +1,44 @@
+# Maintainer: SysArchX <354081608+SysArchX@users.noreply.github.com>
+pkgname=winiso
+pkgver=0.5.0
+pkgrel=1
+pkgdesc="Create bootable Windows USB installers from ISO images (GNOME-style GUI)"
+arch=('any')
+url="https://github.com/SysArchX/WinISO"
+license=('GPL-3.0-or-later')
+depends=('python>=3.12' 'python-wxpython' 'python-termcolor' '7zip' 'parted'
+         'dosfstools' 'ntfs-3g' 'util-linux' 'coreutils' 'findutils' 'e2fsprogs')
+optdepends=('exfatprogs: exFAT target filesystems'
+            'udftools: UDF target filesystems'
+            'wimlib: split install.wim for strictly FAT32 targets'
+            'grub: legacy BIOS bootloader'
+            'polkit: run the GUI as root with pkexec')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    local pydir
+    pydir="usr/lib/python$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')/site-packages"
+
+    cd "$srcdir/$pkgname-$pkgver"
+
+    install -d "$pkgdir/$pydir"
+    cp -r src/WinIso "$pkgdir/$pydir/"
+    find "$pkgdir/$pydir" -name '__pycache__' -type d -prune -exec rm -rf {} +
+    find "$pkgdir/$pydir" -name '*.pyc' -delete
+
+    install -Dm755 packaging/launchers/winiso "$pkgdir/usr/bin/winiso"
+    install -Dm755 packaging/launchers/winisogui "$pkgdir/usr/bin/winisogui"
+    install -Dm644 miscellaneous/winiso.desktop "$pkgdir/usr/share/applications/winiso.desktop"
+    install -Dm644 src/WinIso/data/winiso-logo.png \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/winiso-logo.png"
+
+    install -d "$pkgdir/usr/share/polkit-1/actions"
+    sed 's#/usr/local/bin/winisogui#/usr/bin/winisogui#' \
+        miscellaneous/com.github.winiso.winiso.policy \
+        > "$pkgdir/usr/share/polkit-1/actions/com.github.winiso.winiso.policy"
+    chmod 0644 "$pkgdir/usr/share/polkit-1/actions/com.github.winiso.winiso.policy"
+
+    install -Dm644 COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

@@ -38,29 +38,16 @@ CLUSTER_SIZES = ["Default", "512", "1024", "2048", "4096", "8192", "16384", "327
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-class Hairline(wx.Panel):
-    """Thin neon separator between form sections."""
-
-    def __init__(self, parent):
-        super(Hairline, self).__init__(parent, wx.ID_ANY, size=(-1, 2))
-        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
-        self.SetMinSize((-1, 2))
-        self.Bind(wx.EVT_PAINT, self.on_paint)
-
-    def on_paint(self, __=None):
-        dc = wx.AutoBufferedPaintDC(self)
-        dc.SetBackground(wx.Brush(theme.SURFACE))
-        dc.Clear()
-        gc = wx.GraphicsContext.Create(dc)
-        if gc is None:
-            return
-        width = self.GetClientSize().width
-        gc.SetPen(wx.Pen(theme.BORDER, 1))
-        gc.StrokeLine(0, 1, width, 1)
+def make_card(parent):
+    """Create a rounded GNOME card with a vertical sizer inside."""
+    card = theme.Card(parent)
+    sizer = wx.BoxSizer(wx.VERTICAL)
+    card.SetSizer(sizer)
+    return card, sizer
 
 
-def section_label(parent, text, colour=theme.MUTED):
-    label = wx.StaticText(parent, wx.ID_ANY, text.upper())
+def section_label(parent, text, colour=theme.TEXT):
+    label = wx.StaticText(parent, wx.ID_ANY, text)
     font = theme.ui_font("heading", parent)
     label.SetFont(font)
     label.SetForegroundColour(colour)
@@ -96,17 +83,17 @@ def make_checkbox(parent, label, value=False):
 
 
 class LabelField(wx.Panel):
-    """Borderless-looking text input built on the themed field frame."""
+    """Adwaita-style text entry built on the themed field frame."""
 
     def __init__(self, parent, value=""):
         super(LabelField, self).__init__(parent, wx.ID_ANY)
-        self.SetBackgroundColour(theme.BG_BOTTOM)
+        self.SetBackgroundColour(theme.SURFACE)
 
-        self.frame = theme.FieldFrame(self, accent=theme.BORDER, background=theme.BG_BOTTOM, min_height=34)
+        self.frame = theme.FieldFrame(self, accent=theme.BORDER, background=theme.SURFACE, min_height=34)
         sizer_inner = wx.BoxSizer(wx.HORIZONTAL)
 
         self.text = wx.TextCtrl(self.frame, wx.ID_ANY, value, style=wx.BORDER_NONE)
-        self.text.SetBackgroundColour(theme.SURFACE_ALT)
+        self.text.SetBackgroundColour(theme.SURFACE)
         self.text.SetForegroundColour(theme.TEXT)
         self.text.SetFont(theme.ui_font("body", self))
         sizer_inner.Add(self.text, 1, wx.EXPAND | wx.ALL, 6)
@@ -156,21 +143,21 @@ def add_grid_control(grid, control):
 # dialogs
 # ---------------------------------------------------------------------------
 class ChecksumDialog(wx.Dialog):
-    """Rufus-style image checksum window (MD5, SHA-1, SHA-256, SHA-512)."""
+    """Image checksum window (MD5, SHA-1, SHA-256, SHA-512)."""
 
     def __init__(self, parent, image_path):
         super(ChecksumDialog, self).__init__(parent, wx.ID_ANY, _("Image checksum"),
                                              style=wx.DEFAULT_DIALOG_STYLE)
-        self.SetBackgroundColour(theme.CARD)
+        self.SetBackgroundColour(theme.SURFACE)
         self.image_path = image_path
         self.SetIcon(wx.Icon(data_directory + "icon.ico"))
 
         outer = wx.BoxSizer(wx.VERTICAL)
 
-        title = wx.StaticText(self, wx.ID_ANY, _("CHECKSUM"))
-        if theme.FONTS["label"] is not None:
-            title.SetFont(theme.FONTS["label"])
-        title.SetForegroundColour(theme.CYAN)
+        title = wx.StaticText(self, wx.ID_ANY, _("Checksum"))
+        if theme.FONTS["title"] is not None:
+            title.SetFont(theme.FONTS["title"])
+        title.SetForegroundColour(theme.TEXT)
         outer.Add(title, 0, wx.ALL, 16)
 
         info = wx.StaticText(self, wx.ID_ANY, os.path.basename(image_path))
@@ -180,29 +167,29 @@ class ChecksumDialog(wx.Dialog):
         row = wx.BoxSizer(wx.HORIZONTAL)
         self.algorithm = make_choice(self, CHECKSUM_ALGORITHMS, "SHA-256")
         row.Add(self.algorithm, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
-        self.compute_button = theme.NeonButton(self, label=_("Compute"), accent=theme.CYAN,
-                                               min_size=(120, 34), background=theme.CARD)
+        self.compute_button = theme.FlatButton(self, label=_("Compute"), accent=theme.ACCENT,
+                                               filled=True, min_size=(120, 34), background=theme.SURFACE)
         row.Add(self.compute_button, 0, wx.ALIGN_CENTER_VERTICAL)
         outer.Add(row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 16)
 
         self.result = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_READONLY)
-        self.result.SetBackgroundColour(theme.BG_TOP)
-        self.result.SetForegroundColour(theme.CYAN)
+        self.result.SetBackgroundColour(theme.BG)
+        self.result.SetForegroundColour(theme.TEXT)
         if theme.FONTS["body"] is not None:
             self.result.SetFont(theme.FONTS["body"])
         self.result.SetMinSize((-1, 34))
         outer.Add(self.result, 0, wx.EXPAND | wx.ALL, 16)
 
-        self.progress = theme.NeonProgressBar(self, background=theme.CARD)
+        self.progress = theme.ProgressBar(self, background=theme.SURFACE)
         outer.Add(self.progress, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 16)
 
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         buttons.AddStretchSpacer(1)
-        self.copy_button = theme.NeonButton(self, label=_("Copy"), accent=theme.VIOLET,
-                                            min_size=(110, 36), background=theme.CARD)
+        self.copy_button = theme.FlatButton(self, label=_("Copy"), accent=theme.BORDER_STRONG,
+                                            min_size=(110, 36), background=theme.SURFACE)
         buttons.Add(self.copy_button, 0, wx.RIGHT, 8)
-        close_button = theme.NeonButton(self, label=_("Close"), accent=theme.MAGENTA,
-                                        min_size=(110, 36), background=theme.CARD)
+        close_button = theme.FlatButton(self, label=_("Close"), accent=theme.BORDER_STRONG,
+                                        min_size=(110, 36), background=theme.SURFACE)
         buttons.Add(close_button, 0)
         outer.Add(buttons, 0, wx.EXPAND | wx.ALL, 16)
 
@@ -246,17 +233,17 @@ class LogFrame(wx.Frame):
     """Live application log."""
 
     def __init__(self, parent):
-        super(LogFrame, self).__init__(parent, wx.ID_ANY, "WinIso-NG - " + _("Log"),
+        super(LogFrame, self).__init__(parent, wx.ID_ANY, "WinISO - " + _("Log"),
                                        size=wx.Size(680, 380))
         self.SetBackgroundColour(theme.BG)
         self.SetIcon(wx.Icon(data_directory + "icon.ico"))
 
-        panel = theme.TechBackground(self)
+        panel = theme.AppSurface(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
 
         self.text = wx.TextCtrl(panel, wx.ID_ANY, "", style=wx.TE_MULTILINE | wx.TE_READONLY)
-        self.text.SetBackgroundColour(theme.BG_TOP)
-        self.text.SetForegroundColour(theme.MUTED)
+        self.text.SetBackgroundColour(theme.SURFACE)
+        self.text.SetForegroundColour(theme.TEXT)
         if theme.FONTS["body"] is not None:
             self.text.SetFont(theme.FONTS["body"])
         sizer.Add(self.text, 1, wx.EXPAND | wx.ALL, 12)
@@ -277,7 +264,7 @@ class DialogAbout(wx.Dialog):
         super(DialogAbout, self).__init__(parent, ID, title, wx.DefaultPosition, size, style)
 
         self.SetSizeHints(wx.DefaultSize, wx.DefaultSize)
-        self.SetBackgroundColour(theme.CARD)
+        self.SetBackgroundColour(theme.SURFACE)
         self.SetIcon(wx.Icon(data_directory + "icon.ico"))
 
         sizer_all = wx.BoxSizer(wx.VERTICAL)
@@ -288,22 +275,22 @@ class DialogAbout(wx.Dialog):
 
         sizer_text = wx.BoxSizer(wx.VERTICAL)
 
-        title_label = wx.StaticText(self, wx.ID_ANY, "WinIso-NG")
+        title_label = wx.StaticText(self, wx.ID_ANY, "WinISO")
         if theme.FONTS["title"] is not None:
             title_label.SetFont(theme.FONTS["title"])
-        title_label.SetForegroundColour(theme.CYAN)
+        title_label.SetForegroundColour(theme.TEXT)
         sizer_text.Add(title_label, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 4)
 
         version_label = wx.StaticText(self, wx.ID_ANY, miscellaneous.__version__)
         if theme.FONTS["body"] is not None:
             version_label.SetFont(theme.FONTS["body"])
-        version_label.SetForegroundColour(theme.MAGENTA)
+        version_label.SetForegroundColour(theme.MUTED)
         sizer_text.Add(version_label, 0, wx.LEFT, 4)
         sizer_img.Add(sizer_text, 0, 0, 5)
         sizer_all.Add(sizer_img, 0, wx.EXPAND, 8)
 
         notebook = wx.Notebook(self, wx.ID_ANY)
-        notebook.SetBackgroundColour(theme.CARD)
+        notebook.SetBackgroundColour(theme.SURFACE)
         notebook.SetForegroundColour(theme.TEXT)
 
         notebook.AddPage(PanelNoteBookAutors(notebook, wx.ID_ANY,
@@ -315,26 +302,26 @@ class DialogAbout(wx.Dialog):
                                              "www.congelli.eu"), _("Original WinUSB Developer"), False)
 
         licence_str = _('''
-            This file is part of WinIso-NG.
+            This file is part of WinISO.
 
-            WinIso-NG is free software: you can redistribute it and/or modify
+            WinISO is free software: you can redistribute it and/or modify
             it under the terms of the GNU General Public License as published by
             the Free Software Foundation, either version 3 of the License, or
             (at your option) any later version.
 
-            WinIso-NG is distributed in the hope that it will be useful,
+            WinISO is distributed in the hope that it will be useful,
             but WITHOUT ANY WARRANTY; without even the implied warranty of
             MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
             GNU General Public License for more details.
 
             You should have received a copy of the GNU General Public License
-            along with WinIso-NG.  If not, see <http://www.gnu.org/licenses/>.
+            along with WinISO.  If not, see <http://www.gnu.org/licenses/>.
         ''')
 
         licence_txt = wx.TextCtrl(notebook, wx.ID_ANY, licence_str, wx.DefaultPosition,
                                   wx.DefaultSize, wx.TE_MULTILINE | wx.TE_READONLY)
-        licence_txt.SetBackgroundColour(theme.BG_TOP)
-        licence_txt.SetForegroundColour(theme.MUTED)
+        licence_txt.SetBackgroundColour(theme.BG)
+        licence_txt.SetForegroundColour(theme.TEXT)
         if theme.FONTS["body"] is not None:
             licence_txt.SetFont(theme.FONTS["body"])
 
@@ -343,8 +330,8 @@ class DialogAbout(wx.Dialog):
 
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         buttons.AddStretchSpacer(1)
-        ok_button = theme.NeonButton(self, label="OK", accent=theme.CYAN, filled=True,
-                                     min_size=(120, 40), background=theme.CARD)
+        ok_button = theme.FlatButton(self, label="OK", accent=theme.ACCENT, filled=True,
+                                     min_size=(120, 40), background=theme.SURFACE)
         buttons.Add(ok_button, 0)
         sizer_all.Add(buttons, 0, wx.EXPAND | wx.BOTTOM | wx.RIGHT, 10)
 
@@ -359,7 +346,7 @@ class PanelNoteBookAutors(wx.Panel):
                  size=wx.DefaultSize, style=wx.TAB_TRAVERSAL):
         super(PanelNoteBookAutors, self).__init__(parent, ID, pos, size, style)
 
-        self.SetBackgroundColour(theme.CARD)
+        self.SetBackgroundColour(theme.SURFACE)
 
         sizer_note_book_autors = wx.BoxSizer(wx.VERTICAL)
 
@@ -371,7 +358,7 @@ class PanelNoteBookAutors(wx.Panel):
 
         if siteLink != "":
             autor_link = wx.adv.HyperlinkCtrl(self, wx.ID_ANY, siteLink, siteLink)
-            autor_link.SetForegroundColour(theme.CYAN)
+            autor_link.SetForegroundColour(theme.ACCENT)
             sizer_note_book_autors.Add(autor_link, 0, wx.LEFT | wx.BOTTOM, 8)
 
         if imgName != "" and os.path.isfile(imgName):
@@ -476,33 +463,57 @@ class MainFrame(wx.Frame):
         self.SetBackgroundColour(theme.BG)
         self.SetIcon(wx.Icon(data_directory + "icon.ico"))
 
-        file_menu = wx.Menu()
-        self.__menuItemShowAll = wx.MenuItem(file_menu, wx.ID_ANY, _("Show all drives") + " \tCtrl+A",
+        self.app_menu = wx.Menu()
+        self.__menuItemShowAll = wx.MenuItem(self.app_menu, wx.ID_ANY, _("Show all drives") + "\tCtrl+A",
                                              _("Show all drives, even those not detected as USB stick."),
                                              wx.ITEM_CHECK)
-        file_menu.Append(self.__menuItemShowAll)
-        file_menu.AppendSeparator()
-        refresh_item = file_menu.Append(wx.ID_REFRESH)
-        file_menu.AppendSeparator()
-        exit_item = file_menu.Append(wx.ID_EXIT)
-
-        options_menu = wx.Menu()
-        self.options_skip_grub = wx.MenuItem(options_menu, wx.ID_ANY, _("Skip legacy grub bootloader"),
+        self.app_menu.Append(self.__menuItemShowAll)
+        self.app_menu.AppendSeparator()
+        refresh_item = self.app_menu.Append(wx.ID_REFRESH)
+        self.app_menu.AppendSeparator()
+        self.options_skip_grub = wx.MenuItem(self.app_menu, wx.ID_ANY, _("Skip legacy grub bootloader"),
                                              _("No legacy grub bootloader will be created. NOTE: It will only boot on system with UEFI support."),
                                              wx.ITEM_CHECK)
-        options_menu.Append(self.options_skip_grub)
-        log_item = options_menu.Append(wx.ID_ANY, _("Show log") + "\tCtrl+L")
-
-        help_menu = wx.Menu()
-        help_item = help_menu.Append(wx.ID_ABOUT)
-
-        menu_bar = wx.MenuBar()
-        menu_bar.Append(file_menu, _("&File"))
-        menu_bar.Append(options_menu, _("&Options"))
-        menu_bar.Append(help_menu, _("&Help"))
-        self.SetMenuBar(menu_bar)
+        self.app_menu.Append(self.options_skip_grub)
+        log_item = self.app_menu.Append(wx.ID_ANY, _("Show log") + "\tCtrl+L")
+        self.app_menu.AppendSeparator()
+        help_item = self.app_menu.Append(wx.ID_ABOUT)
+        exit_item = self.app_menu.Append(wx.ID_EXIT)
 
         main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # GNOME-style header bar: icon, title, subtitle and an application menu
+        header = theme.HeaderBar(self)
+        header_row = wx.BoxSizer(wx.HORIZONTAL)
+
+        logo_path = data_directory + "winiso-logo.png"
+        if os.path.isfile(logo_path):
+            image = wx.Image(logo_path, wx.BITMAP_TYPE_PNG).Scale(32, 32, wx.IMAGE_QUALITY_HIGH)
+            header_row.Add(wx.StaticBitmap(header, wx.ID_ANY, wx.Bitmap(image)), 0,
+                           wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 10)
+
+        titles = wx.BoxSizer(wx.VERTICAL)
+        title_label = wx.StaticText(header, wx.ID_ANY, "WinISO")
+        title_label.SetFont(theme.ui_font("title", header))
+        title_label.SetForegroundColour(theme.TEXT)
+        titles.Add(title_label, 0)
+
+        subtitle_label = wx.StaticText(header, wx.ID_ANY, _("Create a bootable Windows USB installer"))
+        subtitle_label.SetFont(theme.ui_font("small", header))
+        subtitle_label.SetForegroundColour(theme.MUTED)
+        titles.Add(subtitle_label, 0, wx.TOP, 1)
+        header_row.Add(titles, 1, wx.ALIGN_CENTER_VERTICAL)
+
+        self.menu_button = theme.FlatButton(header, label=_("Menu"), min_size=(78, 32),
+                                            background=theme.HEADER)
+        self.menu_button.SetToolTip(_("Application menu"))
+        self.menu_button.Bind(wx.EVT_BUTTON, lambda event: self.PopupMenu(self.app_menu))
+        header_row.Add(self.menu_button, 0, wx.ALIGN_CENTER_VERTICAL)
+
+        header_wrap = wx.BoxSizer(wx.VERTICAL)
+        header_wrap.Add(header_row, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 14)
+        header.SetSizer(header_wrap)
+        main_sizer.Add(header, 0, wx.EXPAND)
 
         # Scrolling keeps every option reachable on small screens
         self.scroller = wx.ScrolledWindow(self, wx.ID_ANY, style=wx.VSCROLL)
@@ -524,6 +535,19 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self.panel.show_log, log_item)
         self.Bind(wx.EVT_MENU, self.on_about, help_item)
         self.Bind(wx.EVT_MENU, lambda event: self.Close(True), exit_item)
+        self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
+
+    def on_char_hook(self, event):
+        if isinstance(wx.Window.FindFocus(), wx.TextCtrl):
+            event.Skip()
+            return
+        if event.ControlDown() and event.GetKeyCode() == ord("A"):
+            self.__menuItemShowAll.Check(not self.__menuItemShowAll.IsChecked())
+            self.panel.on_show_all_drive(None)
+        elif event.ControlDown() and event.GetKeyCode() == ord("L"):
+            self.panel.show_log()
+        else:
+            event.Skip()
 
     def on_about(self, __):
         dialog = DialogAbout(self)
@@ -534,7 +558,7 @@ class MainFrame(wx.Frame):
         return self.__menuItemShowAll.IsChecked()
 
 
-class MainPanel(theme.TechBackground):
+class MainPanel(theme.AppSurface):
     def __init__(self, parent, ID, frame=None):
         super(MainPanel, self).__init__(parent, ID)
 
@@ -549,81 +573,57 @@ class MainPanel(theme.TechBackground):
 
         main_sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # ------------------------------------------------------------- header
-        header = wx.BoxSizer(wx.HORIZONTAL)
-
-        logo_path = data_directory + "winiso-logo.png"
-        if os.path.isfile(logo_path):
-            image = wx.Image(logo_path, wx.BITMAP_TYPE_PNG).Scale(50, 50, wx.IMAGE_QUALITY_HIGH)
-            header.Add(wx.StaticBitmap(self, wx.ID_ANY, wx.Bitmap(image)), 0,
-                       wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
-
-        titles = wx.BoxSizer(wx.VERTICAL)
-        title = wx.StaticText(self, wx.ID_ANY, "WinIso-NG")
-        title.SetFont(theme.ui_font("title", self))
-        title.SetForegroundColour(theme.TEXT)
-        titles.Add(title, 0)
-
-        subtitle = wx.StaticText(self, wx.ID_ANY, _("Create a bootable Windows USB installer"))
-        subtitle.SetFont(theme.ui_font("body", self))
-        subtitle.SetForegroundColour(theme.MUTED)
-        titles.Add(subtitle, 0, wx.TOP, 1)
-
-        header.Add(titles, 1, wx.ALIGN_CENTER_VERTICAL)
-        main_sizer.Add(header, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 20)
-        main_sizer.AddSpacer(10)
-        main_sizer.Add(Hairline(self), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 20)
-
         # ------------------------------------------------------------- device
-        main_sizer.Add(section_label(self, _("Device")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 20)
-        main_sizer.AddSpacer(2)
+        device_card, device_sizer = make_card(self)
+        device_sizer.Add(section_label(device_card, _("Device")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
+        device_sizer.AddSpacer(4)
 
         device_grid = make_form_grid()
-        self.device_choice = make_choice(self, [""])
+        self.device_choice = make_choice(device_card, [""])
         self.device_devices = []
-        add_grid_row(device_grid, self, _("Device"), self.device_choice)
+        add_grid_row(device_grid, device_card, _("Device"), self.device_choice)
 
-        self.list_hard_drives = make_checkbox(self, _("List USB Hard Drives"))
+        self.list_hard_drives = make_checkbox(device_card, _("List USB Hard Drives"))
         self.list_hard_drives.SetToolTip(_("Show USB hard drives and SSDs, which are hidden by default."))
         self.list_hard_drives.Bind(wx.EVT_CHECKBOX, lambda event: self.refresh_devices())
         add_grid_control(device_grid, self.list_hard_drives)
 
-        main_sizer.Add(device_grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 20)
-        main_sizer.Add(Hairline(self), 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        device_sizer.Add(device_grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        main_sizer.Add(device_card, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
 
         # ------------------------------------------------------------- boot selection
-        main_sizer.Add(section_label(self, _("Boot selection")), 0,
-                       wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        main_sizer.AddSpacer(2)
+        boot_card, boot_sizer = make_card(self)
+        boot_sizer.Add(section_label(boot_card, _("Boot selection")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
+        boot_sizer.AddSpacer(4)
 
         boot_grid = make_form_grid()
-        self.boot_choice = make_choice(self, [BOOT_NONE, BOOT_IMAGE], BOOT_IMAGE)
-        self.select_button = theme.NeonButton(self, label=_("Select"), accent=theme.CYAN,
-                                              min_size=(96, 29), background=theme.BG_BOTTOM)
-        self.checksum_button = theme.NeonButton(self, label=_("Checksum"), accent=theme.VIOLET,
-                                                min_size=(112, 29), background=theme.BG_BOTTOM)
-        add_grid_row(boot_grid, self, _("Boot selection"), self.boot_choice,
+        self.boot_choice = make_choice(boot_card, [BOOT_NONE, BOOT_IMAGE], BOOT_IMAGE)
+        self.select_button = theme.FlatButton(boot_card, label=_("Select"),
+                                              min_size=(88, 30), background=theme.SURFACE)
+        self.checksum_button = theme.FlatButton(boot_card, label=_("Checksum"),
+                                                min_size=(108, 30), background=theme.SURFACE)
+        add_grid_row(boot_grid, boot_card, _("Boot selection"), self.boot_choice,
                      [self.select_button, self.checksum_button])
 
-        self.image_mode_choice = make_choice(self, [IMAGE_STANDARD, IMAGE_DD], IMAGE_STANDARD)
-        add_grid_row(boot_grid, self, _("Image option"), self.image_mode_choice)
+        self.image_mode_choice = make_choice(boot_card, [IMAGE_STANDARD, IMAGE_DD], IMAGE_STANDARD)
+        add_grid_row(boot_grid, boot_card, _("Image option"), self.image_mode_choice)
 
-        main_sizer.Add(boot_grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 20)
-        main_sizer.Add(Hairline(self), 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        boot_sizer.Add(boot_grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        main_sizer.Add(boot_card, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
 
         # ------------------------------------------------------------- format options
-        main_sizer.Add(section_label(self, _("Format options")), 0,
-                       wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        main_sizer.AddSpacer(2)
+        format_card, format_sizer = make_card(self)
+        format_sizer.Add(section_label(format_card, _("Format options")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
+        format_sizer.AddSpacer(4)
 
         format_grid = make_form_grid()
 
-        self.scheme_choice = make_choice(self, ["MBR", "GPT"], "MBR")
-        add_grid_row(format_grid, self, _("Partition scheme"), self.scheme_choice)
+        self.scheme_choice = make_choice(format_card, ["MBR", "GPT"], "MBR")
+        add_grid_row(format_grid, format_card, _("Partition scheme"), self.scheme_choice)
 
         self.target_system_choice = make_choice(
-            self, [_("BIOS (or UEFI-CSM)"), _("UEFI (non CSM)")], _("BIOS (or UEFI-CSM)"))
-        add_grid_row(format_grid, self, _("Target system"), self.target_system_choice)
+            format_card, [_("BIOS (or UEFI-CSM)"), _("UEFI (non CSM)")], _("BIOS (or UEFI-CSM)"))
+        add_grid_row(format_grid, format_card, _("Target system"), self.target_system_choice)
 
         if windows_backend.available():
             filesystems = ["FAT", "NTFS", "EXFAT"]
@@ -634,18 +634,18 @@ class MainPanel(theme.TechBackground):
             self.missing_filesystems = [name for name in ("FAT", "NTFS", "EXFAT", "UDF")
                                         if not available.get(name)]
 
-        self.filesystem_choice = make_choice(self, filesystems,
+        self.filesystem_choice = make_choice(format_card, filesystems,
                                              "NTFS" if "NTFS" in filesystems else filesystems[0])
-        add_grid_row(format_grid, self, _("File system"), self.filesystem_choice)
+        add_grid_row(format_grid, format_card, _("File system"), self.filesystem_choice)
 
-        self.cluster_choice = make_choice(self, CLUSTER_SIZES, "Default")
-        add_grid_row(format_grid, self, _("Cluster size"), self.cluster_choice)
+        self.cluster_choice = make_choice(format_card, CLUSTER_SIZES, "Default")
+        add_grid_row(format_grid, format_card, _("Cluster size"), self.cluster_choice)
 
-        self.label_field = LabelField(self, "WINISO")
-        add_grid_row(format_grid, self, _("Volume label"), self.label_field)
+        self.label_field = LabelField(format_card, "WINISO")
+        add_grid_row(format_grid, format_card, _("Volume label"), self.label_field)
 
-        self.quick_format = make_checkbox(self, _("Quick format"), True)
-        self.bad_blocks = make_checkbox(self, _("Check device for bad blocks"), False)
+        self.quick_format = make_checkbox(format_card, _("Quick format"), True)
+        self.bad_blocks = make_checkbox(format_card, _("Check device for bad blocks"), False)
         format_checks = wx.BoxSizer(wx.HORIZONTAL)
         format_checks.Add(self.quick_format, 0, wx.RIGHT, 18)
         format_checks.Add(self.bad_blocks, 0)
@@ -655,59 +655,57 @@ class MainPanel(theme.TechBackground):
         format_grid.Add((0, 0))
 
         self.win11_bypass = make_checkbox(
-            self, _("Windows 11 Compatibility Bypass (TPM / Secure Boot / Local Account)"), False)
+            format_card, _("Windows 11 Compatibility Bypass (TPM / Secure Boot / Local Account)"), False)
         self.win11_bypass.SetToolTip(_(
             "Writes an autounattend.xml to the installer root that skips the TPM, Secure Boot and RAM "
             "checks and lets you finish setup with a local account, without a network connection."))
 
-        main_sizer.Add(format_grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 20)
+        format_sizer.Add(format_grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
 
         # Kept outside the grid so this long label cannot widen the whole form
         bypass_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        bypass_sizer.Add((LABEL_WIDTH - 10, 0))
+        bypass_sizer.Add((LABEL_WIDTH, 0))
         bypass_sizer.Add(self.win11_bypass, 1, wx.EXPAND)
-        main_sizer.Add(bypass_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 20)
+        format_sizer.Add(bypass_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
 
         # Windows only: every write is preceded by a reviewable plan
         if windows_backend.available():
             self.dry_run = make_checkbox(
-                self, _("Dry run (show every command, write nothing)"), False)
+                format_card, _("Dry run (show every command, write nothing)"), False)
             self.dry_run.SetToolTip(_(
                 "Prints the validated plan (diskpart script, robocopy command and checks) "
                 "without mounting anything, formatting the disk or copying files."))
 
             dry_sizer = wx.BoxSizer(wx.HORIZONTAL)
-            dry_sizer.Add((LABEL_WIDTH - 10, 0))
+            dry_sizer.Add((LABEL_WIDTH, 0))
             dry_sizer.Add(self.dry_run, 1, wx.EXPAND)
-            main_sizer.Add(dry_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 20)
+            format_sizer.Add(dry_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
 
-        main_sizer.Add(Hairline(self), 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        format_sizer.AddSpacer(12)
+        main_sizer.Add(format_card, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
 
         # ------------------------------------------------------------- status
-        main_sizer.AddSpacer(6)
-
         status_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
-        self.start_button = theme.NeonButton(self, label=_("Start"), accent=theme.MAGENTA, filled=True,
-                                             min_size=(190, 36))
-        status_sizer.Add(self.start_button, 0, wx.RIGHT, 10)
-
-        self.cancel_button = theme.NeonButton(self, label=_("Cancel"), accent=theme.VIOLET,
-                                              min_size=(110, 36))
+        self.cancel_button = theme.FlatButton(self, label=_("Cancel"), min_size=(100, 36),
+                                              background=theme.BG)
         self.cancel_button.Enable(False)
-        status_sizer.Add(self.cancel_button, 0)
+        status_sizer.Add(self.cancel_button, 0, wx.RIGHT, 8)
 
-        main_sizer.Add(status_sizer, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT, 18)
-        main_sizer.AddSpacer(4)
+        self.start_button = theme.FlatButton(self, label=_("Start"), filled=True,
+                                             min_size=(140, 36), background=theme.BG)
+        status_sizer.Add(self.start_button, 0)
+
+        main_sizer.Add(status_sizer, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.TOP, 14)
 
         self.status_label = wx.StaticText(self, wx.ID_ANY, _("Ready"))
         self.status_label.SetFont(theme.ui_font("small", self))
         self.status_label.SetForegroundColour(theme.MUTED)
-        main_sizer.Add(self.status_label, 0, wx.LEFT | wx.RIGHT, 20)
-        main_sizer.AddSpacer(5)
+        main_sizer.Add(self.status_label, 0, wx.LEFT | wx.RIGHT | wx.TOP, 14)
+        main_sizer.AddSpacer(6)
 
-        self.progress_bar = theme.NeonProgressBar(self, background=theme.BG_BOTTOM)
-        main_sizer.Add(self.progress_bar, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        self.progress_bar = theme.ProgressBar(self, background=theme.BG)
+        main_sizer.Add(self.progress_bar, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 14)
 
         self.SetSizer(main_sizer)
 
@@ -836,7 +834,7 @@ class MainPanel(theme.TechBackground):
 
     def on_checksum(self, __):
         if not os.path.isfile(self.image_path):
-            wx.MessageBox(_("Select an image first."), "WinIso-NG", wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(_("Select an image first."), "WinISO", wx.OK | wx.ICON_INFORMATION, self)
             return
 
         dialog = ChecksumDialog(self, self.image_path)
@@ -925,11 +923,11 @@ class MainPanel(theme.TechBackground):
 
         if windows_backend.available():
             if not dry_run and not windows_backend.is_admin():
-                wx.MessageBox(_("WinIso-NG must run as administrator to write to a disk."), "WinIso-NG",
+                wx.MessageBox(_("WinISO must run as administrator to write to a disk."), "WinISO",
                               wx.OK | wx.ICON_ERROR, self)
                 return
         elif os.getuid() != 0:
-            wx.MessageBox(_("WinIso-NG must run as root to write to a storage device."), "WinIso-NG",
+            wx.MessageBox(_("WinISO must run as root to write to a storage device."), "WinISO",
                           wx.OK | wx.ICON_ERROR, self)
             return
 
@@ -944,7 +942,7 @@ class MainPanel(theme.TechBackground):
             image_mode = "DD"
 
         if image_mode != "NONE" and not os.path.isfile(self.image_path):
-            wx.MessageBox(_("Select an image first."), "WinIso-NG", wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(_("Select an image first."), "WinISO", wx.OK | wx.ICON_INFORMATION, self)
             return
 
         message = _("Are you sure? This will delete all your files and wipe out the selected device.")
@@ -969,7 +967,7 @@ class MainPanel(theme.TechBackground):
         if windows_backend.available():
             if image_mode == "DD":
                 wx.MessageBox(_("DD image mode is only available on Linux. Choose Standard (copy files)."),
-                              "WinIso-NG", wx.OK | wx.ICON_INFORMATION, self)
+                              "WinISO", wx.OK | wx.ICON_INFORMATION, self)
                 return
 
             self.handler = windows_backend.WindowsJob(
@@ -1075,7 +1073,7 @@ class MainPanel(theme.TechBackground):
 
 
 def run():
-    frame = MainFrame("WinIso-NG", wx.DefaultPosition, wx.Size(780, 726))
+    frame = MainFrame("WinISO", wx.DefaultPosition, wx.Size(820, 760))
     frame.SetMinSize(wx.Size(680, 520))
 
     frame.Show(True)

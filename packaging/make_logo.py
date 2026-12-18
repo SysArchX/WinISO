@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the WinIso-NG logo: a compact disc on a light rounded tile.
+"""Generate the WinISO logo: a compact disc on a light rounded tile.
 
 Run from the repository root:
 

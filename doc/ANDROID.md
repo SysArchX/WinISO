@@ -1,4 +1,4 @@
-# WinIso-NG on Android
+# WinISO on Android
 
 Short answer: **this codebase cannot run on Android**, and writing an official
 Windows ISO to a USB drive from an Android phone without root needs a separate
@@ -25,7 +25,7 @@ FAT32/NTFS, copy the ISO contents, split `install.wim` into `.swm` parts.
 
 ## Why this app cannot simply be ported
 
-WinIso-NG is a desktop application:
+WinISO is a desktop application:
 
 * the interface is **wxPython**, which has no Android build;
 * the engine calls Linux tools that Android does not ship: `mount`, `parted`,
@@ -51,7 +51,7 @@ Microsoft's ISO uses **UDF**, and most PC firmware cannot boot UDF from a USB
 drive (it is designed for DVDs). EtchDroid's own FAQ states that Windows images
 "only work on DVDs" and must be converted to another filesystem first.
 
-That is exactly why WinIso-NG, on the desktop, does not raw-write a Windows ISO
+That is exactly why WinISO, on the desktop, does not raw-write a Windows ISO
 either: it copies the files to a FAT32/NTFS partition and splits `install.wim`
 into `.swm` parts. Doing the same on Android requires a userspace **FAT32/NTFS
 writer** on top of the USB driver, plus a way to split `install.wim`
@@ -64,11 +64,11 @@ writer** on top of the USB driver, plus a way to split `install.wim`
 | Raw ISO write (EtchDroid and similar) | no | no | Fine for Linux/BSD installers |
 | Raw `dd` from a terminal app | yes | no | Same UDF limitation |
 | Ventoy-style drive (copy the ISO as a file) | no | yes | Ventoy's bootloader chain-loads the ISO; prepare the drive once on a PC |
-| WinIso-NG copy mode (this project) | desktop | yes | Format + copy + split `install.wim` + `autounattend.xml` |
+| WinISO copy mode (this project) | desktop | yes | Format + copy + split `install.wim` + `autounattend.xml` |
 
 So the realistic Android route for a Windows 11 installer is a **Ventoy
 prepared drive** (done once on a computer, then you can drop ISOs on it from the
-phone with any file manager) or a small PC running WinIso-NG.
+phone with any file manager) or a small PC running WinISO.
 
 ## What a native Android version would take
 

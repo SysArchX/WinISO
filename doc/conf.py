@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.abspath('../src'))
 
 # -- Project information -----------------------------------------------------
 
-project = 'WinIso-NG'
+project = 'WinISO'
 copyright = '2018, congelli501, slacka and WaxyMocha et. al.'
 author = 'congelli501, slacka and WaxyMocha et. al.'
 

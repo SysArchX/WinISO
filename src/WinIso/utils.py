@@ -25,20 +25,111 @@ gui = None
 verbose = False
 
 
-def check_runtime_dependencies(application_name):
+#: Package names per package manager, so missing tools can be installed on any distro.
+PACKAGE_NAMES = {
+    "7z": {"apt": "p7zip-full", "dnf": "p7zip-plugins", "yum": "p7zip", "zypper": "p7zip-full",
+           "pacman": "7zip", "apk": "p7zip"},
+    "parted": {"apt": "parted", "dnf": "parted", "yum": "parted", "zypper": "parted",
+               "pacman": "parted", "apk": "parted"},
+    "dosfstools": {"apt": "dosfstools", "dnf": "dosfstools", "yum": "dosfstools", "zypper": "dosfstools",
+                   "pacman": "dosfstools", "apk": "dosfstools"},
+    "ntfs-3g": {"apt": "ntfs-3g", "dnf": "ntfs-3g", "yum": "ntfs-3g", "zypper": "ntfs-3g",
+                "pacman": "ntfs-3g", "apk": "ntfs-3g-progs"},
+    "grub": {"apt": "grub2-common grub-pc-bin", "dnf": "grub2-tools grub2-pc-modules",
+             "yum": "grub2-tools grub2-pc-modules", "zypper": "grub2", "pacman": "grub",
+             "apk": "grub"},
+    "wimlib": {"apt": "wimtools", "dnf": "wimlib-utils", "yum": "wimlib-utils", "zypper": "wimlib",
+               "pacman": "wimlib", "apk": "wimlib"},
+    "badblocks": {"apt": "e2fsprogs", "dnf": "e2fsprogs", "yum": "e2fsprogs", "zypper": "e2fsprogs",
+                  "pacman": "e2fsprogs", "apk": "e2fsprogs"},
+    "exfatprogs": {"apt": "exfatprogs", "dnf": "exfatprogs", "yum": "exfatprogs",
+                   "zypper": "exfatprogs", "pacman": "exfatprogs", "apk": "exfatprogs"},
+    "udftools": {"apt": "udftools", "dnf": "udftools", "yum": "udftools", "zypper": "udftools",
+                 "pacman": "udftools", "apk": "udftools"},
+}
+
+_PACKAGE_MANAGERS = (
+    ("apt-get", "apt", "sudo apt install"),
+    ("dnf", "dnf", "sudo dnf install"),
+    ("yum", "yum", "sudo yum install"),
+    ("zypper", "zypper", "sudo zypper install"),
+    ("pacman", "pacman", "sudo pacman -S"),
+    ("apk", "apk", "sudo apk add"),
+)
+
+
+def detect_distro():
+    """Return (id, id_like) from /etc/os-release, or empty strings when unknown."""
+    values = {}
+    try:
+        with open("/etc/os-release", "r", encoding="utf-8", errors="replace") as release:
+            for line in release:
+                if "=" in line:
+                    key, value = line.strip().split("=", 1)
+                    values[key] = value.strip().strip('"').lower()
+    except OSError:
+        pass
+    return values.get("ID", ""), values.get("ID_LIKE", "")
+
+
+def detect_package_manager():
+    """Return (family, install prefix) for the package manager found on PATH."""
+    for binary, family, prefix in _PACKAGE_MANAGERS:
+        if shutil.which(binary) is not None:
+            return family, prefix
+    return None, None
+
+
+def install_hint(key):
+    """Return a distro-aware install command for a dependency key, or empty string."""
+    family, prefix = detect_package_manager()
+    if family is None:
+        return ""
+    package = PACKAGE_NAMES.get(key, {}).get(family)
+    if not package:
+        return ""
+    return prefix + " " + package
+
+
+def print_install_hint(key):
+    hint = install_hint(key)
+    if hint:
+        print_with_color(_("Install it with: {0}").format(hint), "yellow")
+
+
+def find_7z_command():
+    """Return the 7-Zip executable name (7z, 7zz or 7za) available on PATH."""
+    for command in ("7z", "7zz", "7za"):
+        if shutil.which(command) is not None:
+            return command
+    return None
+
+
+def check_runtime_dependencies(application_name, require_grub=True):
     """
-    :param application_name:
-    :return:
+    Verify the tools the engine needs. Missing tools report the exact install
+    command for the running distribution (apt, dnf, yum, zypper, pacman or apk).
+
+    :param application_name: Name shown in error messages
+    :param require_grub: Only require GRUB when a legacy BIOS bootloader is needed
+    :return: [fat command, ntfs command, grub command or None]
     """
     result = "success"
 
-    system_commands = ["mount", "umount", "wipefs", "lsblk", "blockdev", "df", "parted", "7z"]
-    for command in system_commands:
-        if shutil.which(command) is None:
+    system_commands = [
+        ("mount", None), ("umount", None), ("wipefs", None), ("lsblk", None),
+        ("blockdev", None), ("df", None), ("findmnt", None), ("parted", "parted"),
+        (find_7z_command(), "7z"),
+    ]
+    for command, package_key in system_commands:
+        if command is None or shutil.which(command) is None:
+            name = command if command is not None else "7z/7zz/7za"
             print_with_color(
                 _("Error: {0} requires {1} command in the executable search path, but it is not found.").format(
-                    application_name, command),
+                    application_name, name),
                 "red")
+            if package_key:
+                print_install_hint(package_key)
             result = "failed"
 
     fat = ["mkdosfs", "mkfs.msdos", "mkfs.vfat", "mkfs.fat"]
@@ -50,12 +141,14 @@ def check_runtime_dependencies(application_name):
     if isinstance(fat, list):
         print_with_color(_("Error: mkdosfs/mkfs.msdos/mkfs.vfat/mkfs.fat command not found!"), "red")
         print_with_color(_("Error: Please make sure that dosfstools is properly installed!"), "red")
+        print_install_hint("dosfstools")
         result = "failed"
 
     ntfs = "mkntfs"
     if shutil.which("mkntfs") is None:
         print_with_color(_("Error: mkntfs command not found!"), "red")
         print_with_color(_("Error: Please make sure that ntfs-3g is properly installed!"), "red")
+        print_install_hint("ntfs-3g")
         result = "failed"
 
     grub = ["grub-install", "grub2-install"]
@@ -65,9 +158,12 @@ def check_runtime_dependencies(application_name):
             break
 
     if isinstance(grub, list):
-        print_with_color(_("Error: grub-install or grub2-install command not found!"), "red")
-        print_with_color(_("Error: Please make sure that GNU GRUB is properly installed!"), "red")
-        result = "failed"
+        grub = None
+        if require_grub:
+            print_with_color(_("Error: grub-install or grub2-install command not found!"), "red")
+            print_with_color(_("Error: Please make sure that GNU GRUB is properly installed!"), "red")
+            print_install_hint("grub")
+            result = "failed"
 
     if result != "success":
         raise RuntimeError("Dependencies are not met")
@@ -423,10 +519,10 @@ def update_policy_to_allow_for_running_gui_as_root(path):
         "DOC: https://www.freedesktop.org/software/polkit/docs/latest/polkit.8.html\n"
         "--><policyconfig>\n"
         "	<vendor>The WinIso Project</vendor>\n"
-        "	<vendor_url>https://github.com/WinIso/WinIso-NG</vendor_url>\n"
+        "	<vendor_url>https://github.com/WinIso/WinISO</vendor_url>\n"
         "	<icon_name>winiso-icon</icon_name>\n"
         "\n"
-        "	<action id=\"com.github.winiso.winiso-ng.run-gui-using-pkexec\">\n"
+        "	<action id=\"com.github.winiso.winiso.run-gui-using-pkexec\">\n"
         "		<description>Run `winiso` as SuperUser</description>\n"
         "		<description xml:lang=\"zh_TW\">以超級使用者(SuperUser)身份執行 `winiso`</description>\n"
         "		<description xml:lang=\"pl_PL\">Uruchom `winiso` jako root</description>\n"
@@ -444,7 +540,7 @@ def update_policy_to_allow_for_running_gui_as_root(path):
         "		<annotate key=\"org.freedesktop.policykit.exec.path\">/usr/local/bin/winisogui</annotate>\n"
         "   		<annotate key=\"org.freedesktop.policykit.exec.allow_gui\">true</annotate>\n"
         "	</action>\n"
-        "	<action id=\"com.github.winiso.winiso-ng.run-gui-using-pkexec-local\">\n"
+        "	<action id=\"com.github.winiso.winiso.run-gui-using-pkexec-local\">\n"
         "		<description>Run `winiso` as SuperUser</description>\n"
         "		<description xml:lang=\"zh_TW\">以超級使用者(SuperUser)身份執行 `winiso`</description>\n"
         "		<description xml:lang=\"pl_PL\">Uruchom `winiso` jako root</description>\n"
@@ -465,12 +561,12 @@ def update_policy_to_allow_for_running_gui_as_root(path):
         "</policyconfig>"
     )
     for action in dom.getElementsByTagName('action'):
-        if action.getAttribute('id') == "com.github.winiso.winiso-ng.run-gui-using-pkexec":
+        if action.getAttribute('id') == "com.github.winiso.winiso.run-gui-using-pkexec":
             for annotate in action.getElementsByTagName('annotate'):
                 if annotate.getAttribute('key') == "org.freedesktop.policykit.exec.path":
                     annotate.childNodes[0].nodeValue = path
 
-    with open("/usr/share/polkit-1/actions/com.github.winiso.winiso-ng.policy", "w") as file:
+    with open("/usr/share/polkit-1/actions/com.github.winiso.winiso.policy", "w") as file:
         file.write(dom.toxml())
 
 

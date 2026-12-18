@@ -2,10 +2,10 @@
 DOC: https://www.freedesktop.org/software/polkit/docs/latest/polkit.8.html
 --><policyconfig>
 	<vendor>The WinIso Project</vendor>
-	<vendor_url>https://github.com/WinIso/WinIso-NG</vendor_url>
+	<vendor_url>https://github.com/WinIso/WinISO</vendor_url>
 	<icon_name>winiso-icon</icon_name>
 
-	<action id="com.github.winiso.winiso-ng.run-gui-using-pkexec">
+	<action id="com.github.winiso.winiso.run-gui-using-pkexec">
 		<description>Run `winiso` as SuperUser</description>
 		<description xml:lang="zh_TW">以超級使用者(SuperUser)身份執行 `winiso`</description>
 		<description xml:lang="pl_PL">Uruchom `winiso` jako root</description>

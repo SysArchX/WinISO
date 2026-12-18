@@ -1,9 +1,9 @@
-# Build a standalone WinIso-NG.exe for Windows with PyInstaller.
+# Build a standalone WinISO.exe for Windows with PyInstaller.
 #
 # Usage (from the repository root, in PowerShell):
 #     .\packaging\build_windows.ps1
 #
-# The executable is written to dist\WinIso-NG\WinIso-NG.exe. It must be run as
+# The executable is written to dist\WinISO\WinISO.exe. It must be run as
 # administrator, because diskpart needs elevated rights.
 #
 # Preview every command before writing anything (no admin needed):
@@ -18,7 +18,7 @@ python -m PyInstaller `
     --noconfirm `
     --clean `
     --windowed `
-    --name "WinIso-NG" `
+    --name "WinISO" `
     --icon "src\WinIso\data\icon.ico" `
     --add-data "src\WinIso\data;WinIso\data" `
     --add-data "src\WinIso\locale;WinIso\locale" `
@@ -27,5 +27,5 @@ python -m PyInstaller `
     "packaging\win_entry.py"
 
 Write-Host ""
-Write-Host "Built dist\WinIso-NG\WinIso-NG.exe"
+Write-Host "Built dist\WinISO\WinISO.exe"
 Write-Host "Optional tools: install wimlib (for FAT32 splits) and the Windows ADK (for bootsect)."

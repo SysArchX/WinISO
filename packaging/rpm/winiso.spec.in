@@ -1,0 +1,98 @@
+Name:           winiso
+Version:        @VERSION@
+Release:        1%{?dist}
+Summary:        Create bootable Windows USB installers from ISO images
+
+License:        GPL-3.0-or-later
+URL:            https://github.com/SysArchX/WinISO
+Source0:        %{name}-%{version}.tar.gz
+BuildArch:      noarch
+
+BuildRequires:  python3
+Requires:       python3
+Requires:       parted
+Requires:       dosfstools
+Requires:       util-linux
+Requires:       coreutils
+Requires:       findutils
+Requires:       e2fsprogs
+
+%if 0%{?fedora} || 0%{?rhel} || 0%{?centos}
+Requires:       python3-wxpython4
+Requires:       python3-termcolor
+Requires:       p7zip-plugins
+Requires:       ntfs-3g
+Recommends:     exfatprogs
+Recommends:     udftools
+Recommends:     wimlib-utils
+Recommends:     grub2-tools
+Recommends:     polkit
+%endif
+%if 0%{?suse_version}
+Requires:       python3-wxPython
+Requires:       python3-termcolor
+Requires:       p7zip-full
+Requires:       ntfs-3g
+Recommends:     exfatprogs
+Recommends:     udftools
+Recommends:     wimlib
+Recommends:     grub2
+Recommends:     polkit
+%endif
+
+%global pythonsitelib %(python3 -c "import sysconfig; print(sysconfig.get_path('purelib'))")
+
+%description
+WinISO writes ISO or IMG images to a USB storage device and creates a
+bootable Windows installer from a Linux desktop. It is a fork of WoeUSB-ng
+with a GNOME/Adwaita interface.
+
+Features:
+ * Disk or ISO image, DD raw image mode and non-bootable (format only) modes
+ * MBR and GPT partition tables
+ * FAT32, NTFS, exFAT and UDF target filesystems with selectable cluster size
+ * Quick format, destructive bad blocks check and image checksums
+ * Legacy BIOS boot through GRUB, native UEFI boot and UEFI:NTFS support
+ * Automatic install.wim splitting for strictly FAT32 targets
+ * Windows 11 compatibility bypass written as autounattend.xml
+ * Host disk protection: /, /boot, /boot/efi, /home and swap disks are hidden
+ * GNOME-style interface with a header bar, live log window and progress bar
+
+%prep
+%autosetup -n %{name}-%{version}
+
+%build
+# Pure Python package, nothing to compile.
+
+%install
+install -d %{buildroot}%{_bindir}
+install -d %{buildroot}%{pythonsitelib}
+install -d %{buildroot}%{_datadir}/applications
+install -d %{buildroot}%{_datadir}/icons/hicolor/scalable/apps
+install -d %{buildroot}%{_datadir}/polkit-1/actions
+install -d %{buildroot}%{_docdir}/%{name}
+
+cp -r src/WinIso %{buildroot}%{pythonsitelib}/
+find %{buildroot}%{pythonsitelib} -name '__pycache__' -type d -prune -exec rm -rf {} +
+find %{buildroot}%{pythonsitelib} -name '*.pyc' -delete
+install -m 0755 packaging/launchers/winiso %{buildroot}%{_bindir}/winiso
+install -m 0755 packaging/launchers/winisogui %{buildroot}%{_bindir}/winisogui
+install -m 0644 miscellaneous/winiso.desktop %{buildroot}%{_datadir}/applications/winiso.desktop
+install -m 0644 src/WinIso/data/winiso-logo.png %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/winiso-logo.png
+sed 's#/usr/local/bin/winisogui#/usr/bin/winisogui#' miscellaneous/com.github.winiso.winiso.policy \
+    > %{buildroot}%{_datadir}/polkit-1/actions/com.github.winiso.winiso.policy
+chmod 0644 %{buildroot}%{_datadir}/polkit-1/actions/com.github.winiso.winiso.policy
+
+%files
+%{_bindir}/winiso
+%{_bindir}/winisogui
+%{pythonsitelib}/WinIso
+%{_datadir}/applications/winiso.desktop
+%{_datadir}/icons/hicolor/scalable/apps/winiso-logo.png
+%{_datadir}/polkit-1/actions/com.github.winiso.winiso.policy
+%doc README.md COPYING
+
+%changelog
+* Fri Dec 18 2026 SysArchX <354081608+SysArchX@users.noreply.github.com> - 0.5.0-1
+- Rename to WinISO and add a GNOME/Adwaita interface
+- Support Debian/Ubuntu, Fedora/RHEL, openSUSE and Arch Linux

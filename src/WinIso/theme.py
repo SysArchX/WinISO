@@ -1,8 +1,9 @@
-"""Professional light theme for the WinIso-NG GUI.
+"""GNOME (Adwaita) theme for the WinISO GUI.
 
-A neutral, high-contrast palette with a single blue accent, system UI fonts and
-flat controls, so the application looks like a modern desktop utility instead of
-a custom-drawn neon skin.
+The palette, rounded controls and typography follow the Adwaita light style and
+the GNOME Human Interface Guidelines, so the window matches a native GNOME
+desktop application. The system UI font (Cantarell on GNOME) is used whenever
+it is available.
 """
 
 import os
@@ -10,54 +11,34 @@ import os
 import wx
 
 # --------------------------------------------------------------------------
-# Palette
+# Palette (Adwaita light)
 # --------------------------------------------------------------------------
-BG = wx.Colour(0xF4, 0xF5, 0xF7)          # window background
-SURFACE = wx.Colour(0xFF, 0xFF, 0xFF)      # cards, panels, inputs
-SURFACE_ALT = wx.Colour(0xF9, 0xFA, 0xFB)  # subtle fills, hover states
-BORDER = wx.Colour(0xE1, 0xE5, 0xEA)       # 1px hairlines
-BORDER_STRONG = wx.Colour(0xD1, 0xD5, 0xDB)
+BG = wx.Colour(0xFA, 0xFA, 0xFA)          # window background
+HEADER = wx.Colour(0xEB, 0xEB, 0xEB)      # header bar
+SURFACE = wx.Colour(0xFF, 0xFF, 0xFF)     # cards, views, entries
+SURFACE_ALT = wx.Colour(0xF2, 0xF2, 0xF2) # hover states, subtle fills
+BORDER = wx.Colour(0xDE, 0xDD, 0xDA)      # 1px hairlines
+BORDER_STRONG = wx.Colour(0xC0, 0xBF, 0xBC)
 
-TEXT = wx.Colour(0x11, 0x18, 0x27)
-MUTED = wx.Colour(0x6B, 0x72, 0x80)
-DIM = wx.Colour(0x9C, 0xA3, 0xAF)
+TEXT = wx.Colour(0x2E, 0x34, 0x36)
+MUTED = wx.Colour(0x5E, 0x5C, 0x64)
+DIM = wx.Colour(0x9A, 0x99, 0x96)
 
-ACCENT = wx.Colour(0x25, 0x63, 0xEB)
-ACCENT_HOVER = wx.Colour(0x1D, 0x4E, 0xD8)
-ACCENT_SOFT = wx.Colour(0xEF, 0xF6, 0xFF)
-SUCCESS = wx.Colour(0x05, 0x96, 0x69)
-WARNING = wx.Colour(0xB4, 0x53, 0x09)
-DANGER = wx.Colour(0xDC, 0x26, 0x26)
-
-# Names kept for the existing call sites; they now map to the neutral palette.
-BG_TOP = SURFACE
-BG_BOTTOM = SURFACE
-CARD = SURFACE
-CARD_TOP = SURFACE_ALT
-CYAN = ACCENT
-MAGENTA = ACCENT
-VIOLET = BORDER_STRONG
+ACCENT = wx.Colour(0x35, 0x84, 0xE4)      # Adwaita blue 3
+ACCENT_HOVER = wx.Colour(0x1C, 0x71, 0xD8)
+ACCENT_SOFT = wx.Colour(0xD7, 0xE8, 0xFB)
+SUCCESS = wx.Colour(0x26, 0xA2, 0x69)
+WARNING = wx.Colour(0xE5, 0xA5, 0x0A)
+DANGER = wx.Colour(0xC0, 0x1C, 0x28)
 
 FONTS = {"title": None, "heading": None, "label": None, "body": None, "small": None}
 
-_UI_FACES = ("Segoe UI", "Inter", "Cantarell", "Ubuntu", "Noto Sans", "DejaVu Sans")
+_UI_FACES = ("Cantarell", "Adwaita Sans", "Inter", "Noto Sans", "Ubuntu",
+             "DejaVu Sans", "Segoe UI")
 
 
-def register_fonts(data_directory):
-    """Build the interface fonts from the system UI face (bundled fonts optional)."""
-    font_directory = os.path.join(data_directory, "fonts")
-
-    add_private_font = getattr(wx.FontEnumerator, "AddPrivateFont", None)
-    if add_private_font is not None:
-        enumerator = wx.FontEnumerator()
-        for filename in ("Orbitron.ttf", "Rajdhani-Bold.ttf"):
-            path = os.path.join(font_directory, filename)
-            if os.path.isfile(path):
-                try:
-                    enumerator.AddPrivateFont(path)
-                except Exception:
-                    pass
-
+def register_fonts(data_directory=None):
+    """Build the interface fonts from the GNOME/system UI face."""
     def resolve_face():
         for face in _UI_FACES:
             probe = wx.Font(wx.FontInfo(11).FaceName(face))
@@ -74,25 +55,12 @@ def register_fonts(data_directory):
         font.SetWeight(weight)
         return font
 
-    FONTS["title"] = build(17, wx.FONTWEIGHT_BOLD)
-    FONTS["heading"] = build(9, wx.FONTWEIGHT_BOLD)
-    FONTS["label"] = build(10)
-    FONTS["body"] = build(10)
-    FONTS["small"] = build(9)
+    FONTS["title"] = build(15, wx.FONTWEIGHT_BOLD)
+    FONTS["heading"] = build(11, wx.FONTWEIGHT_BOLD)
+    FONTS["label"] = build(11)
+    FONTS["body"] = build(11)
+    FONTS["small"] = build(10)
     return FONTS
-
-
-def lerp_colour(first, second, ratio):
-    ratio = max(0.0, min(1.0, ratio))
-    return wx.Colour(
-        int(first.Red() + (second.Red() - first.Red()) * ratio),
-        int(first.Green() + (second.Green() - first.Green()) * ratio),
-        int(first.Blue() + (second.Blue() - first.Blue()) * ratio),
-    )
-
-
-def accent_gradient(gc, rect, first, second):
-    return gc.CreateLinearGradientBrush(rect.x, rect.y, rect.x + rect.width, rect.y, first, second)
 
 
 def ui_font(kind, fallback_widget=None):
@@ -100,27 +68,47 @@ def ui_font(kind, fallback_widget=None):
     font = FONTS.get(kind)
     if font is not None:
         return wx.Font(font)
-    return wx.Font(fallback_widget.GetFont()) if fallback_widget is not None else wx.Font(wx.FontInfo(10))
+    return wx.Font(fallback_widget.GetFont()) if fallback_widget is not None else wx.Font(wx.FontInfo(11))
 
 
 # --------------------------------------------------------------------------
 # Surfaces
 # --------------------------------------------------------------------------
-class TechBackground(wx.Panel):
-    """Plain application surface (kept name for compatibility)."""
+class HeaderBar(wx.Panel):
+    """GNOME-style header bar: light grey strip with a bottom hairline."""
 
     def __init__(self, parent, id=wx.ID_ANY, **kwargs):
-        super(TechBackground, self).__init__(parent, id, **kwargs)
-        self.SetBackgroundColour(SURFACE)
-        self.Bind(wx.EVT_ERASE_BACKGROUND, lambda event: None)
+        super(HeaderBar, self).__init__(parent, id, **kwargs)
+        self.SetBackgroundColour(HEADER)
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self.SetMinSize((-1, 52))
+        self.Bind(wx.EVT_PAINT, self.on_paint)
+        self.Bind(wx.EVT_SIZE, lambda event: (self.Refresh(), event.Skip()))
+
+    def on_paint(self, __=None):
+        dc = wx.AutoBufferedPaintDC(self)
+        dc.SetBackground(wx.Brush(HEADER))
+        dc.Clear()
+        width, height = self.GetClientSize()
+        dc.SetPen(wx.Pen(BORDER, 1))
+        dc.DrawLine(0, height - 1, width, height - 1)
+
+
+class AppSurface(wx.Panel):
+    """Plain application background."""
+
+    def __init__(self, parent, id=wx.ID_ANY, **kwargs):
+        super(AppSurface, self).__init__(parent, id, **kwargs)
+        self.SetBackgroundColour(BG)
 
 
 class Card(wx.Panel):
-    """White rounded card with a 1px border."""
+    """White rounded card (libadwaita boxed list) with a 1px border."""
 
     def __init__(self, parent, id=wx.ID_ANY, accent=ACCENT, **kwargs):
         super(Card, self).__init__(parent, id, **kwargs)
         self.accent = accent
+        self.SetBackgroundColour(SURFACE)
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.on_paint)
         self.Bind(wx.EVT_SIZE, lambda event: (self.Refresh(), event.Skip()))
@@ -136,20 +124,21 @@ class Card(wx.Panel):
         width, height = self.GetClientSize()
         gc.SetBrush(wx.Brush(SURFACE))
         gc.SetPen(wx.Pen(BORDER, 1))
-        gc.DrawRoundedRectangle(0.5, 0.5, width - 1, height - 1, 8)
+        gc.DrawRoundedRectangle(0.5, 0.5, width - 1, height - 1, 12)
 
 
 # --------------------------------------------------------------------------
 # Controls
 # --------------------------------------------------------------------------
 class FieldFrame(wx.Panel):
-    """Rounded 1px border around a text field."""
+    """Rounded 1px border around an entry, like a libadwaita text field."""
 
     def __init__(self, parent, id=wx.ID_ANY, accent=BORDER, background=SURFACE, min_height=34):
         super(FieldFrame, self).__init__(parent, id)
         self.accent = accent
         self.background = background
         self.SetMinSize((-1, min_height))
+        self.SetBackgroundColour(background)
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.on_paint)
         self.Bind(wx.EVT_SIZE, lambda event: (self.Refresh(), event.Skip()))
@@ -163,17 +152,17 @@ class FieldFrame(wx.Panel):
             return
 
         width, height = self.GetClientSize()
-        gc.SetBrush(wx.Brush(SURFACE_ALT))
+        gc.SetBrush(wx.Brush(SURFACE))
         gc.SetPen(wx.Pen(BORDER_STRONG if self.IsEnabled() else BORDER, 1))
-        gc.DrawRoundedRectangle(0.5, 0.5, width - 1, height - 1, 6)
+        gc.DrawRoundedRectangle(0.5, 0.5, width - 1, height - 1, 8)
 
 
-class NeonButton(wx.Control):
-    """Flat button: filled = primary action, outlined = secondary."""
+class FlatButton(wx.Control):
+    """Adwaita button: filled = suggested action, outlined = normal button."""
 
     def __init__(self, parent, id=wx.ID_ANY, label="", accent=ACCENT, filled=False,
                  min_size=(120, 34), background=SURFACE):
-        super(NeonButton, self).__init__(parent, id, size=min_size, style=wx.BORDER_NONE)
+        super(FlatButton, self).__init__(parent, id, size=min_size, style=wx.BORDER_NONE)
         self.label = label
         self.accent = accent
         self.filled = filled
@@ -219,7 +208,7 @@ class NeonButton(wx.Control):
         return self.label
 
     def Enable(self, enable=True):
-        super(NeonButton, self).Enable(enable)
+        super(FlatButton, self).Enable(enable)
         self.Refresh()
 
     def on_paint(self, __=None):
@@ -232,7 +221,7 @@ class NeonButton(wx.Control):
 
         width, height = self.GetClientSize()
         enabled = self.IsEnabled()
-        radius = 6
+        radius = 8
 
         if not enabled:
             fill, border, text = SURFACE_ALT, BORDER, DIM
@@ -254,11 +243,11 @@ class NeonButton(wx.Control):
         gc.DrawText(self.label, (width - text_width) / 2, (height - text_height) / 2)
 
 
-class NeonRadio(wx.Control):
-    """Minimal radio button (mutual exclusion handled by the owner)."""
+class RadioOption(wx.Control):
+    """Adwaita radio button (mutual exclusion handled by the owner)."""
 
     def __init__(self, parent, id=wx.ID_ANY, label="", accent=ACCENT, background=SURFACE):
-        super(NeonRadio, self).__init__(parent, id, size=(-1, 26), style=wx.BORDER_NONE)
+        super(RadioOption, self).__init__(parent, id, size=(-1, 26), style=wx.BORDER_NONE)
         self.label = label
         self.accent = accent
         self.background = background
@@ -296,7 +285,7 @@ class NeonRadio(wx.Control):
         return self.selected
 
     def Enable(self, enable=True):
-        super(NeonRadio, self).Enable(enable)
+        super(RadioOption, self).Enable(enable)
         self.Refresh()
 
     def on_paint(self, __=None):
@@ -310,7 +299,7 @@ class NeonRadio(wx.Control):
         height = self.GetClientSize().height
         centre_y = height / 2.0
         enabled = self.IsEnabled()
-        radius = 7
+        radius = 8
 
         gc.SetBrush(wx.Brush(SURFACE))
         gc.SetPen(wx.Pen(ACCENT if self.selected and enabled else BORDER_STRONG, 1))
@@ -326,17 +315,17 @@ class NeonRadio(wx.Control):
         gc.DrawText(self.label, 30, centre_y - text_height / 2.0)
 
 
-class NeonProgressBar(wx.Control):
-    """Slim progress bar with an indeterminate sweep."""
+class ProgressBar(wx.Control):
+    """Thin Adwaita progress bar with an indeterminate sweep."""
 
     def __init__(self, parent, id=wx.ID_ANY, accent=ACCENT, background=SURFACE):
-        super(NeonProgressBar, self).__init__(parent, id, size=(-1, 6), style=wx.BORDER_NONE)
+        super(ProgressBar, self).__init__(parent, id, size=(-1, 8), style=wx.BORDER_NONE)
         self.value = 0
         self.pulse_position = 0
         self.idle = True
         self.accent = accent
         self.background = background
-        self.SetMinSize((-1, 6))
+        self.SetMinSize((-1, 8))
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.on_paint)
         self.Bind(wx.EVT_ERASE_BACKGROUND, lambda event: None)
@@ -381,7 +370,7 @@ class NeonProgressBar(wx.Control):
 # Installation progress dialog
 # --------------------------------------------------------------------------
 class InstallProgressDialog(wx.Dialog):
-    """Clean modal progress dialog used by the CLI-style flows."""
+    """Modal progress dialog used by the CLI-style flows."""
 
     def __init__(self, parent, title, message, maximum=101):
         style = wx.DEFAULT_DIALOG_STYLE & ~wx.CLOSE_BOX & ~wx.MAXIMIZE_BOX
@@ -402,12 +391,12 @@ class InstallProgressDialog(wx.Dialog):
         self.status_label.SetForegroundColour(MUTED)
         sizer.Add(self.status_label, 0, wx.LEFT | wx.RIGHT | wx.TOP, 20)
 
-        self.progress = NeonProgressBar(self, background=SURFACE)
+        self.progress = ProgressBar(self, background=SURFACE)
         sizer.Add(self.progress, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 20)
 
         button_sizer = wx.BoxSizer(wx.HORIZONTAL)
         button_sizer.AddStretchSpacer(1)
-        self.cancel_button = NeonButton(self, label="Cancel", min_size=(100, 32), background=SURFACE)
+        self.cancel_button = FlatButton(self, label="Cancel", min_size=(100, 32), background=SURFACE)
         button_sizer.Add(self.cancel_button, 0, wx.ALL, 20)
         sizer.Add(button_sizer, 0, wx.EXPAND)
 

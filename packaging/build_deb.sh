@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds a self-contained .deb for WinIso-NG without needing debhelper.
+# Builds a self-contained .deb for WinISO without needing debhelper.
 # Usage: packaging/build_deb.sh
 #
 set -euo pipefail
@@ -14,12 +14,12 @@ print(re.search(r'__version__\s*=\s*"([^"]+)"', open("src/WinIso/miscellaneous.p
 PY
 )"
 
-PKG="winiso-ng"
+PKG="winiso"
 ARCH="all"
 STAGE="$ROOT/build/deb/${PKG}_${VERSION}_${ARCH}"
 DIST="$ROOT/dist"
 
-echo ">> WinIso-NG ${VERSION}"
+echo ">> WinISO ${VERSION}"
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE/DEBIAN" \
@@ -28,8 +28,7 @@ mkdir -p "$STAGE/DEBIAN" \
          "$STAGE/usr/share/applications" \
          "$STAGE/usr/share/icons/hicolor/scalable/apps" \
          "$STAGE/usr/share/polkit-1/actions" \
-         "$STAGE/usr/share/fonts/truetype/winiso-ng" \
-         "$STAGE/usr/share/doc/$PKG/fonts"
+         "$STAGE/usr/share/doc/$PKG"
 
 # ---------------------------------------------------------------- python package
 cp -r src/WinIso "$STAGE/usr/lib/python3/dist-packages/"
@@ -41,28 +40,27 @@ install -m 0755 packaging/launchers/winiso "$STAGE/usr/bin/winiso"
 install -m 0755 packaging/launchers/winisogui "$STAGE/usr/bin/winisogui"
 
 # ---------------------------------------------------------------- data files
-install -m 0644 miscellaneous/WinIso-NG.desktop "$STAGE/usr/share/applications/"
-install -m 0644 src/WinIso/data/winiso-logo.png "$STAGE/usr/share/icons/hicolor/scalable/apps/"
+install -m 0644 miscellaneous/winiso.desktop "$STAGE/usr/share/applications/winiso.desktop"
+install -m 0644 src/WinIso/data/winiso-logo.png "$STAGE/usr/share/icons/hicolor/scalable/apps/winiso-logo.png"
 
 # The policy shipped in a system package points at /usr/bin, not /usr/local/bin
 sed 's#/usr/local/bin/winisogui#/usr/bin/winisogui#' \
-    miscellaneous/com.github.winiso.winiso-ng.policy \
-    > "$STAGE/usr/share/polkit-1/actions/com.github.winiso.winiso-ng.policy"
-chmod 0644 "$STAGE/usr/share/polkit-1/actions/com.github.winiso.winiso-ng.policy"
-
-install -m 0644 src/WinIso/data/fonts/Orbitron.ttf "$STAGE/usr/share/fonts/truetype/winiso-ng/"
-install -m 0644 src/WinIso/data/fonts/Rajdhani-Bold.ttf "$STAGE/usr/share/fonts/truetype/winiso-ng/"
-cat src/WinIso/data/fonts/OFL-Orbitron.txt src/WinIso/data/fonts/OFL-Rajdhani.txt \
-    > "$STAGE/usr/share/doc/$PKG/fonts/OFL.txt"
+    miscellaneous/com.github.winiso.winiso.policy \
+    > "$STAGE/usr/share/polkit-1/actions/com.github.winiso.winiso.policy"
+chmod 0644 "$STAGE/usr/share/polkit-1/actions/com.github.winiso.winiso.policy"
 
 # ---------------------------------------------------------------- docs
 cp packaging/debian/copyright "$STAGE/usr/share/doc/$PKG/copyright"
 cp COPYING "$STAGE/usr/share/doc/$PKG/"
 
 cat > "$STAGE/usr/share/doc/$PKG/changelog" <<EOF
-winiso-ng (${VERSION}) unstable; urgency=medium
+winiso (${VERSION}) unstable; urgency=medium
 
-  * New clean, professional interface and a disc logo.
+  * Renamed to WinISO.
+  * New GNOME/Adwaita interface with a header bar, grouped cards and system
+    UI fonts.
+  * Runs on Debian/Ubuntu, Fedora/RHEL, openSUSE and Arch Linux; missing
+    tools report the install command for the running distribution.
   * Windows 11 compatibility bypass (TPM, Secure Boot, RAM and local account)
     through a generated autounattend.xml.
   * Automatic splitting of install.wim into .swm parts with wimlib-imagex, so

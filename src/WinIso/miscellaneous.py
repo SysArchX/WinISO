@@ -2,7 +2,7 @@ import gettext
 import locale
 import os
 
-__version__ = "0.4.1"
+__version__ = "0.5.0"
 
 translation = gettext.translation("winiso", os.path.dirname(__file__) + "/locale", [locale.getlocale()[0]], fallback=True)
 translation.install()

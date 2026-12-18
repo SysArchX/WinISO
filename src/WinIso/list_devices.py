@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Block device discovery for WinIso-NG.
+Block device discovery for WinISO.
 
 The whole device tree is read at once with ``lsblk -J`` instead of one call per
 device, and every physical disk that backs a mounted system filesystem (/,

@@ -1,10 +1,10 @@
-Package: winiso-ng
+Package: winiso
 Version: @VERSION@
 Section: utils
 Priority: optional
 Architecture: all
 Maintainer: SysArchX <354081608+SysArchX@users.noreply.github.com>
-Homepage: https://github.com/SysArchX/WinIso-NG
+Homepage: https://github.com/SysArchX/WinISO
 Depends: python3 (>= 3.12),
          python3-wxgtk4.0,
          python3-termcolor,
@@ -21,8 +21,8 @@ Recommends: exfatprogs,
             udftools,
             pkexec | policykit-1
 Suggests: mtools
-Description: create bootable Windows and Linux USB installers (Rufus-style GUI)
- WinIso-NG writes ISO or IMG images to a USB storage device, creating a
+Description: create bootable Windows USB installers (GNOME-style GUI)
+ WinISO writes ISO or IMG images to a USB storage device, creating a
  bootable Windows installer (or any other bootable image) from the Linux
  desktop. It is a fork of WoeUSB-ng with a clean, professional interface
  and the same workflow you know from Rufus.
@@ -40,4 +40,4 @@ Description: create bootable Windows and Linux USB installers (Rufus-style GUI)
     written as autounattend.xml on the installation partition
   * Host disk protection: /, /boot, /boot/efi, /home and swap disks are always
     hidden from the device list
-  * Clean light interface with a disc logo, live log window and inline progress
+  * GNOME-style interface with a header bar, live log window and progress bar

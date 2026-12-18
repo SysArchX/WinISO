@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: winusb\n"
-"Report-Msgid-Bugs-To: WinIso Issue Tracker <https://github.com/WinIso/WinIso-NG/"
+"Report-Msgid-Bugs-To: WinIso Issue Tracker <https://github.com/WinIso/WinISO/"
 "issues>\n"
 "POT-Creation-Date: 2019-05-19 17:54+0200\n"
 "PO-Revision-Date: 2019-05-19 17:54+0200\n"

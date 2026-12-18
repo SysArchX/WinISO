@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "winiso-ng"
+name = "winiso"
 dynamic = ["version"]
-description = "Create bootable Windows USB installers from an ISO image or a real DVD (Rufus-style GUI)"
+description = "Create bootable Windows USB installers from an ISO image, with a GNOME-style interface"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "GPL-3.0-or-later" }
@@ -34,9 +34,9 @@ dependencies = [
 dev = ["build", "twine"]
 
 [project.urls]
-Homepage = "https://github.com/SysArchX/WinIso-NG"
-"Bug Tracker" = "https://github.com/SysArchX/WinIso-NG/issues"
-"Source Code" = "https://github.com/SysArchX/WinIso-NG"
+Homepage = "https://github.com/SysArchX/WinISO"
+"Bug Tracker" = "https://github.com/SysArchX/WinISO/issues"
+"Source Code" = "https://github.com/SysArchX/WinISO"
 
 [project.scripts]
 winiso = "WinIso.core:run"
@@ -56,19 +56,14 @@ include = ["WinIso*"]
 [tool.setuptools.package-data]
 WinIso = [
     "data/*",
-    "data/fonts/*",
     "locale/*/LC_MESSAGES/*.mo",
     "locale/*/LC_MESSAGES/*.po",
 ]
 
 [tool.setuptools.data-files]
-"share/applications" = ["miscellaneous/WinIso-NG.desktop"]
-"share/polkit-1/actions" = ["miscellaneous/com.github.winiso.winiso-ng.policy"]
+"share/applications" = ["miscellaneous/WinISO.desktop"]
+"share/polkit-1/actions" = ["miscellaneous/com.github.winiso.winiso.policy"]
 "share/icons/hicolor/scalable/apps" = ["src/WinIso/data/winiso-logo.png"]
-"share/fonts/truetype/winiso-ng" = [
-    "src/WinIso/data/fonts/Orbitron.ttf",
-    "src/WinIso/data/fonts/Rajdhani-Bold.ttf",
-]
 
 [tool.setuptools.dynamic]
 version = { attr = "WinIso.miscellaneous.__version__" }

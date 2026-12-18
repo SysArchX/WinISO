@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Windows backend for WinIso-NG.
+"""Windows backend for WinISO.
 
 The Linux engine in :mod:`WinIso.core` relies on mount, parted, mkfs and GRUB.
 On Windows the same job is done with native tools instead:
@@ -348,7 +348,7 @@ class Plan(object):
 
         lines = [
             "",
-            "WinIso-NG Windows plan",
+            "WinISO Windows plan",
             "=" * 23,
             "Image:        {0}".format(self.image_path),
             "Disk:         {0} - {1} ({2})".format(self.disk_number, model or "unknown", size or "unknown"),
@@ -840,7 +840,7 @@ def write_iso(image_path, disk_number, filesystem="NTFS", label="WINISO",
         return 0
 
     if not is_admin():
-        emit("WinIso-NG must run as administrator to write to a disk.")
+        emit("WinISO must run as administrator to write to a disk.")
         return 1
 
     return _execute(plan, emit)

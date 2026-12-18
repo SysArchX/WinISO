@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=WinISO
+Comment=Create a bootable Windows USB installer from an ISO image
+Exec=winisogui
+Icon=winiso-logo
+Terminal=false
+Type=Application
+Categories=Utility;
+StartupNotify=true
