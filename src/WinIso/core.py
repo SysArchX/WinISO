@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import hashlib
 import os
 import time
 import shutil
@@ -45,6 +46,19 @@ WIM_SPLIT_PART_SIZE_MIB = 3800
 
 #: Name of the answer file used by the Windows 11 compatibility bypass
 AUTOUNATTEND_FILENAME = "autounattend.xml"
+
+#: Pinned UEFI:NTFS partition image and its SHA-256 digest
+UEFI_NTFS_FILENAME = "uefi-ntfs.img"
+UEFI_NTFS_URL = ("https://raw.githubusercontent.com/pbatard/rufus/"
+                 "2350489fe902bdc71d37f255a7684fe06a0ab2d0/res/uefi/uefi-ntfs.img")
+UEFI_NTFS_SHA256 = "72683fa1250eeea772d3399277b434d4e55ba8dd0dc926e52d817e701fc2eb9e"
+
+#: Image option constants shared with the GUI
+IMAGE_OPTION_STANDARD = "STANDARD"
+IMAGE_OPTION_DD = "DD"
+
+#: Text shown in the file system field while DD raw write is active
+FILESYSTEM_RAW_DD = "ISO9660 / Hybrid (DD)"
 
 
 def init(from_cli=True, install_mode=None, source_media=None, target_media=None, workaround_bios_boot_flag=False,
@@ -250,7 +264,7 @@ def main(source_fs_mountpoint, target_fs_mountpoint, source_media, target_media,
 
         if target_filesystem_type == "NTFS":
             create_uefi_ntfs_support_partition(target_device)
-            install_uefi_ntfs_support_partition(utils.partition_node(target_device, 2), temp_directory)
+            install_uefi_ntfs_support_partition(utils.partition_node(target_device, 2))
 
     if install_mode == "partition":
         if image_mode == "NONE":
@@ -636,50 +650,235 @@ def write_autounattend(target_fs_mountpoint):
     return 0
 
 
-def inspect_image(image_path):
-    """
-    Peek inside an image without mounting it to guess a few useful defaults.
-
-    :param image_path: ISO/IMG file
-    :return: Dict with is_windows, has_install_wim, install_wim_size and has_efi_boot
-    """
-    info = {"is_windows": False, "install_wim_size": 0, "has_efi_boot": False, "has_bootmgr": False}
-
-    seven_zip = utils.find_7z_command()
-    if seven_zip is None or not os.path.isfile(image_path):
-        return info
+def read_image_header(image_path):
+    """Read ISO9660, UDF and hybrid MBR markers from the first image sectors."""
+    info = {"is_iso9660": False, "is_udf": False, "has_hybrid_mbr": False}
 
     try:
-        listing = subprocess.run([seven_zip, "l", "-slt", "-bd", image_path], stdout=subprocess.PIPE,
-                                 stderr=subprocess.DEVNULL).stdout.decode("utf-8", "replace")
+        with open(image_path, "rb") as image:
+            mbr = image.read(512)
+            image.seek(0x8000)
+            volume = image.read(6)
     except OSError:
         return info
 
+    if len(mbr) == 512 and mbr[510:512] == b"\x55\xaa":
+        for index in range(4):
+            entry = mbr[446 + index * 16:446 + (index + 1) * 16]
+            if len(entry) < 5:
+                continue
+            status, partition_type = entry[0], entry[4]
+            if status == 0x80 and partition_type in (0x00, 0x17, 0xEF):
+                info["has_hybrid_mbr"] = True
+
+    if volume[:5] == b"BEA01":
+        info["is_udf"] = True
+    elif len(volume) >= 6 and volume[1:6] == b"CD001":
+        info["is_iso9660"] = True
+
+    return info
+
+
+def parse_7z_listing(listing):
+    """Extract image type markers and install image sizes from `7z l -slt` output."""
+    result = {
+        "install_image": "",
+        "install_size": 0,
+        "install_wim_size": 0,
+        "install_esd_size": 0,
+        "has_efi_boot": False,
+        "has_bootmgr": False,
+        "linux_markers": set(),
+    }
     current_path = ""
-    current_size = 0
 
     for line in listing.splitlines():
         line = line.strip()
 
         if line.startswith("Path = "):
             current_path = line[len("Path = "):].strip().replace("\\", "/").lower()
-            current_size = 0
+            parts = [part for part in current_path.split("/") if part]
+            for marker in ("live", "casper", "isolinux", "syslinux"):
+                if marker in parts[:2]:
+                    result["linux_markers"].add(marker)
+            if current_path.startswith("efi/boot/"):
+                result["has_efi_boot"] = True
+            if current_path.endswith("bootmgr"):
+                result["has_bootmgr"] = True
         elif line.startswith("Size = "):
             try:
                 current_size = int(line[len("Size = "):].strip())
             except ValueError:
                 current_size = 0
 
-            if current_path.endswith("sources/install.wim") or current_path.endswith("sources/install.esd"):
-                info["is_windows"] = True
-                info["install_wim_size"] = max(info["install_wim_size"], current_size)
-            elif current_path.endswith("bootmgr"):
-                info["is_windows"] = True
-                info["has_bootmgr"] = True
-            elif current_path.endswith("efi/boot/bootx64.efi") or current_path.endswith("efi/boot/bootia32.efi"):
-                info["has_efi_boot"] = True
+            if current_path.endswith("sources/install.wim"):
+                if result["install_image"] != "esd":
+                    result["install_image"] = "wim"
+                result["install_wim_size"] = max(result["install_wim_size"], current_size)
+                result["install_size"] = max(result["install_size"], current_size)
+            elif current_path.endswith("sources/install.esd"):
+                result["install_image"] = "esd"
+                result["install_esd_size"] = max(result["install_esd_size"], current_size)
+                result["install_size"] = max(result["install_size"], current_size)
+
+    return result
+
+
+def inspect_image(image_path):
+    """
+    Peek inside an image without mounting it to choose the image option and defaults.
+
+    :param image_path: ISO/IMG file
+    :return: Dict with image type markers, install image kind and size
+    """
+    info = {
+        "is_windows": False,
+        "is_linux": False,
+        "is_linux_hybrid": False,
+        "has_hybrid_mbr": False,
+        "is_iso9660": False,
+        "is_udf": False,
+        "install_image": "",
+        "install_size": 0,
+        "install_wim_size": 0,
+        "install_esd_size": 0,
+        "has_efi_boot": False,
+        "has_bootmgr": False,
+        "linux_markers": [],
+    }
+
+    if not os.path.isfile(image_path):
+        return info
+
+    header = read_image_header(image_path)
+    for key in ("has_hybrid_mbr", "is_iso9660", "is_udf"):
+        info[key] = header[key]
+
+    seven_zip = utils.find_7z_command()
+    if seven_zip is not None:
+        try:
+            listing = subprocess.run([seven_zip, "l", "-slt", "-bd", image_path], stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL).stdout.decode("utf-8", "replace")
+        except OSError:
+            listing = ""
+        parsed = parse_7z_listing(listing)
+        markers = parsed.pop("linux_markers")
+        info.update(parsed)
+        info["linux_markers"] = sorted(markers)
+
+    info["is_windows"] = bool(info["install_image"] or info["has_bootmgr"])
+    info["is_linux"] = bool(info["linux_markers"] or
+                             (not info["is_windows"] and info["is_iso9660"]))
+    info["is_linux_hybrid"] = bool(info["is_linux"] and
+                                   (info["has_hybrid_mbr"] or info["is_iso9660"]))
 
     return info
+
+
+def plan_for_image(info, wimlib_available=False):
+    """
+    Build the UI plan for a selected image.
+
+    Linux hybrid images use DD raw write. Windows images use standard file copy
+    with GPT, UEFI and FAT32 or NTFS according to the install image size.
+    """
+    plan = {
+        "image_option": None,
+        "partition_scheme": None,
+        "target_system": None,
+        "filesystem": None,
+        "split_wim": False,
+        "uefi_ntfs": False,
+        "format_locked": False,
+        "filesystem_display": None,
+    }
+
+    if info.get("is_windows"):
+        plan.update(image_option=IMAGE_OPTION_STANDARD, partition_scheme="GPT",
+                    target_system="UEFI", filesystem="FAT")
+        install_image = info.get("install_image", "")
+        oversized = info.get("install_size", 0) > FAT32_MAX_FILE_SIZE
+
+        if oversized and install_image == "esd":
+            plan.update(filesystem="NTFS", uefi_ntfs=True)
+        elif oversized and install_image == "wim":
+            if wimlib_available:
+                plan.update(split_wim=True)
+            else:
+                plan.update(filesystem="NTFS", uefi_ntfs=True)
+        return plan
+
+    if info.get("is_linux_hybrid") or info.get("is_linux"):
+        plan.update(image_option=IMAGE_OPTION_DD, format_locked=True,
+                    filesystem_display=FILESYSTEM_RAW_DD)
+
+    return plan
+
+
+def format_controls_for_mode(raw_mode):
+    """Return whether the format controls are locked and the file system text."""
+    if raw_mode:
+        return {"format_locked": True, "filesystem_display": FILESYSTEM_RAW_DD}
+    return {"format_locked": False, "filesystem_display": None}
+
+
+def cache_directory():
+    """Local cache directory for downloaded assets."""
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "WinIso", "cache")
+
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "winiso")
+
+
+def sha256_file(path):
+    """SHA-256 digest of a file as lowercase hex."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        while True:
+            chunk = handle.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def fetch_cached_asset(filename, url, sha256, cache_dir=None, log=None):
+    """
+    Return the path of a verified cached asset, downloading it on demand.
+
+    :raise RuntimeError: download failure or SHA-256 mismatch
+    """
+    directory = cache_dir or cache_directory()
+    os.makedirs(directory, exist_ok=True)
+    target = os.path.join(directory, filename)
+
+    if os.path.isfile(target) and sha256_file(target) == sha256.lower():
+        if log is not None:
+            log(_("Using cached {0}").format(filename))
+        return target
+
+    temporary = target + ".part"
+    if log is not None:
+        log(_("Downloading {0}").format(filename))
+
+    try:
+        urllib.request.urlretrieve(url, temporary)
+        digest = sha256_file(temporary)
+        if digest != sha256.lower():
+            raise RuntimeError(_("SHA-256 mismatch for {0}: got {1}").format(filename, digest))
+        os.replace(temporary, target)
+    except RuntimeError:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+        raise
+    except (urllib.error.ContentTooShortError, urllib.error.HTTPError, urllib.error.URLError, OSError) as error:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+        raise RuntimeError(_("Unable to download {0}: {1}").format(filename, error))
+
+    return target
 
 
 def print_application_info():
@@ -893,33 +1092,28 @@ def create_uefi_ntfs_support_partition(target_device):
                     "--", "-2048s", "-1s"])
 
 
-def install_uefi_ntfs_support_partition(uefi_ntfs_partition, download_directory):
+def install_uefi_ntfs_support_partition(uefi_ntfs_partition, download_directory=None):
     """
-    Install UEFI:NTFS partition by writing the partition image into the created partition
-
-    FIXME: Currently this requires internet access to download the image from GitHub directly, it should be replaced by including the image in our datadir
+    Install UEFI:NTFS partition by writing the cached partition image into the created partition.
 
     :param uefi_ntfs_partition: The previously allocated partition for installing UEFI:NTFS, requires at least 512KiB
-    :param download_directory: The temporary directory for downloading UEFI:NTFS image from GitHub
-    :return: 1 - failure
+    :param download_directory: Kept for compatibility, the image uses the local cache
+    :return: 0 - success; 1 - failure
     """
     utils.check_kill_signal()
 
-    # Download straight into the temporary directory: the old code wrote the image into the
-    # current working directory first, which failed when it was not writable and left
-    # stray uefi-ntfs.img files behind.
-    image_path = os.path.join(download_directory, "uefi-ntfs.img")
-
     try:
-        urllib.request.urlretrieve("https://github.com/pbatard/rufus/raw/master/res/uefi/uefi-ntfs.img", image_path)
-    except (urllib.error.ContentTooShortError, urllib.error.HTTPError, urllib.error.URLError, OSError) as error:
+        image_path = fetch_cached_asset(UEFI_NTFS_FILENAME, UEFI_NTFS_URL, UEFI_NTFS_SHA256,
+                                        log=lambda text: utils.print_with_color(text))
+    except RuntimeError as error:
         utils.print_with_color(
-            _("Warning: Unable to download UEFI:NTFS partition image from GitHub, installation skipped.  Target device might not be bootable if the UEFI firmware doesn't support NTFS filesystem."), "yellow")
+            _("Warning: Unable to download UEFI:NTFS partition image, installation skipped.  Target device might not be bootable if the UEFI firmware doesn't support NTFS filesystem."), "yellow")
         if utils.verbose:
             utils.print_with_color(str(error), "yellow")
         return 1
 
     shutil.copy2(image_path, uefi_ntfs_partition)
+    return 0
 
 
 def mount_source_filesystem(source_media, source_fs_mountpoint):

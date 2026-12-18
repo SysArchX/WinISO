@@ -34,6 +34,7 @@ sed "s/@VERSION@/${VERSION}/" packaging/rpm/winiso.spec.in > "$WORK/SPECS/${NAME
 rpmbuild --define "_topdir $WORK" -bb "$WORK/SPECS/${NAME}.spec"
 
 mkdir -p "$DIST"
+rm -f "$DIST"/${NAME}-*.rpm
 cp "$WORK"/RPMS/noarch/*.rpm "$DIST/"
 
 echo ">> built:"

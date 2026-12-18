@@ -1,21 +1,26 @@
 WinISO - update the Fedora install
 ==================================
 
-Run this block in a terminal to get the latest code (including the fix that
-opens the image chooser in your home folder instead of /root):
+Installed version 0.5.0 was not replaced because the package version did not
+change. This version is 0.6.0 and dnf installs it as an upgrade.
 
-cd WinISO && git pull && ./packaging/build_rpm.sh && sudo dnf install -y ./dist/winiso-0.5.0-1.*.noarch.rpm && sudo winisogui
+Run this block in a terminal to get the latest code:
+
+cd WinISO && git pull && ./packaging/build_rpm.sh && sudo dnf install -y ./dist/winiso-*.noarch.rpm && sudo winisogui
 
 Step by step (same commands, one per line):
 
 cd WinISO
 git pull
 ./packaging/build_rpm.sh
-sudo dnf install -y ./dist/winiso-0.5.0-1.*.noarch.rpm
+sudo dnf install -y ./dist/winiso-*.noarch.rpm
 sudo winisogui
 
 Notes:
 - Run these commands from the folder where you cloned WinISO the first time.
 - If you are unsure where the folder is, run: find ~ -maxdepth 3 -name WinISO -type d
 - winisogui opens the graphical interface.
-- The image chooser now starts in your home folder (/home/SEU_USUARIO), not /root.
+- The image chooser opens in your home folder (/home/SEU_USUARIO), not in the WinISO folder and not in /root.
+- Selecting a Linux hybrid ISO sets DD image mode and locks the format fields.
+- Selecting a Windows ISO sets GPT, UEFI and FAT32 or NTFS automatically.
+- The Log button in the footer opens and closes the log panel.

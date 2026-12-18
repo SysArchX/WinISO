@@ -3,7 +3,7 @@ WinISO - install and run on Fedora
 
 Copy this entire block into a terminal:
 
-sudo dnf install -y git rpm-build && git clone https://github.com/SysArchX/WinISO.git && cd WinISO && sudo ./packaging/install-deps.sh && ./packaging/build_rpm.sh && sudo dnf install -y ./dist/winiso-0.5.0-1.*.noarch.rpm && sudo winisogui
+sudo dnf install -y git rpm-build && git clone https://github.com/SysArchX/WinISO.git && cd WinISO && sudo ./packaging/install-deps.sh && ./packaging/build_rpm.sh && sudo dnf install -y ./dist/winiso-*.noarch.rpm && sudo winisogui
 
 Step by step (same commands, one per line):
 
@@ -12,7 +12,7 @@ git clone https://github.com/SysArchX/WinISO.git
 cd WinISO
 sudo ./packaging/install-deps.sh
 ./packaging/build_rpm.sh
-sudo dnf install -y ./dist/winiso-0.5.0-1.*.noarch.rpm
+sudo dnf install -y ./dist/winiso-*.noarch.rpm
 sudo winisogui
 
 Notes:

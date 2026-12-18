@@ -93,6 +93,12 @@ chmod 0644 %{buildroot}%{_datadir}/polkit-1/actions/com.github.winiso.winiso.pol
 %doc README.md COPYING
 
 %changelog
+* Fri Dec 18 2026 SysArchX <354081608+SysArchX@users.noreply.github.com> - 0.6.0-1
+- Select DD mode for hybrid Linux images and lock format controls
+- Select FAT32 or NTFS and GPT/UEFI automatically for Windows images
+- Add Log button and inline log panel
+- Cache uefi-ntfs.img with SHA-256 verification
+
 * Fri Dec 18 2026 SysArchX <354081608+SysArchX@users.noreply.github.com> - 0.5.0-1
 - Rename to WinISO and add a GNOME/Adwaita interface
 - Support Debian/Ubuntu, Fedora/RHEL, openSUSE and Arch Linux

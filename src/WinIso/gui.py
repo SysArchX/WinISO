@@ -229,35 +229,6 @@ class ChecksumDialog(wx.Dialog):
             wx.TheClipboard.Close()
 
 
-class LogFrame(wx.Frame):
-    """Live application log."""
-
-    def __init__(self, parent):
-        super(LogFrame, self).__init__(parent, wx.ID_ANY, "WinISO - " + _("Log"),
-                                       size=wx.Size(680, 380))
-        self.SetBackgroundColour(theme.BG)
-        self.SetIcon(wx.Icon(data_directory + "icon.ico"))
-
-        panel = theme.AppSurface(self)
-        sizer = wx.BoxSizer(wx.VERTICAL)
-
-        self.text = wx.TextCtrl(panel, wx.ID_ANY, "", style=wx.TE_MULTILINE | wx.TE_READONLY)
-        self.text.SetBackgroundColour(theme.SURFACE)
-        self.text.SetForegroundColour(theme.TEXT)
-        if theme.FONTS["body"] is not None:
-            self.text.SetFont(theme.FONTS["body"])
-        sizer.Add(self.text, 1, wx.EXPAND | wx.ALL, 12)
-
-        panel.SetSizer(sizer)
-        outer = wx.BoxSizer(wx.VERTICAL)
-        outer.Add(panel, 1, wx.EXPAND)
-        self.SetSizer(outer)
-        self.CentreOnParent()
-
-    def append(self, message):
-        self.text.AppendText(str(message).rstrip() + "\n")
-
-
 class DialogAbout(wx.Dialog):
     def __init__(self, parent, ID=wx.ID_ANY, title=_("About"), size=wx.Size(650, 590),
                  style=wx.DEFAULT_DIALOG_STYLE):
@@ -466,7 +437,7 @@ class MainFrame(wx.Frame):
                                              _("No legacy grub bootloader will be created. NOTE: It will only boot on system with UEFI support."),
                                              wx.ITEM_CHECK)
         self.app_menu.Append(self.options_skip_grub)
-        log_item = self.app_menu.Append(wx.ID_ANY, _("Show log") + "\tCtrl+L")
+        log_item = self.app_menu.Append(wx.ID_ANY, _("Toggle log") + "\tCtrl+L")
         self.app_menu.AppendSeparator()
         help_item = self.app_menu.Append(wx.ID_ABOUT)
         exit_item = self.app_menu.Append(wx.ID_EXIT)
@@ -558,10 +529,10 @@ class MainPanel(theme.AppSurface):
         self.last_directory = ""
         self.image_info = None
         self.handler = None
-        self.log_frame = None
-        self.log_buffer = []
         self.installing = False
         self.dry_run = None
+        self.raw_mode = False
+        self.uefi_ntfs_required = False
 
         main_sizer = wx.BoxSizer(wx.VERTICAL)
 
@@ -628,6 +599,8 @@ class MainPanel(theme.AppSurface):
 
         self.filesystem_choice = make_choice(format_card, filesystems,
                                              "NTFS" if "NTFS" in filesystems else filesystems[0])
+        self.filesystem_items = list(filesystems)
+        self.last_standard_filesystem = self.filesystem_choice.GetValue()
         add_grid_row(format_grid, format_card, _("File system"), self.filesystem_choice)
 
         self.cluster_choice = make_choice(format_card, CLUSTER_SIZES, "Default")
@@ -690,14 +663,28 @@ class MainPanel(theme.AppSurface):
 
         main_sizer.Add(status_sizer, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.TOP, 14)
 
+        footer_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.log_button = theme.FlatButton(self, label=_("Log"), min_size=(68, 28), background=theme.BG)
+        self.log_button.SetToolTip(_("Show or hide the log panel"))
+        footer_sizer.Add(self.log_button, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 10)
+
         self.status_label = wx.StaticText(self, wx.ID_ANY, _("Ready"))
         self.status_label.SetFont(theme.ui_font("small", self))
         self.status_label.SetForegroundColour(theme.MUTED)
-        main_sizer.Add(self.status_label, 0, wx.LEFT | wx.RIGHT | wx.TOP, 14)
+        footer_sizer.Add(self.status_label, 1, wx.ALIGN_CENTER_VERTICAL)
+        main_sizer.Add(footer_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 14)
         main_sizer.AddSpacer(6)
 
         self.progress_bar = theme.ProgressBar(self, background=theme.BG)
         main_sizer.Add(self.progress_bar, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 14)
+
+        self.log_panel = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_MULTILINE | wx.TE_READONLY)
+        self.log_panel.SetBackgroundColour(theme.SURFACE)
+        self.log_panel.SetForegroundColour(theme.TEXT)
+        self.log_panel.SetFont(theme.ui_font("small", self))
+        self.log_panel.SetMinSize((-1, 160))
+        self.log_panel.Hide()
+        main_sizer.Add(self.log_panel, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 14)
 
         self.SetSizer(main_sizer)
 
@@ -707,6 +694,8 @@ class MainPanel(theme.AppSurface):
         self.select_button.Bind(wx.EVT_BUTTON, self.on_select_image)
         self.checksum_button.Bind(wx.EVT_BUTTON, self.on_checksum)
         self.boot_choice.Bind(wx.EVT_COMBOBOX, self.on_boot_choice_changed)
+        self.image_mode_choice.Bind(wx.EVT_COMBOBOX, self.on_image_mode_changed)
+        self.log_button.Bind(wx.EVT_BUTTON, self.toggle_log)
         self.scheme_choice.Bind(wx.EVT_COMBOBOX, self.on_scheme_changed)
         self.filesystem_choice.Bind(wx.EVT_COMBOBOX, self.on_filesystem_changed)
 
@@ -759,14 +748,62 @@ class MainPanel(theme.AppSurface):
     def on_boot_choice_changed(self, __):
         is_image = self.boot_choice.GetValue() == BOOT_IMAGE
 
-        self.image_mode_choice.Enable(is_image)
-        self.select_button.Enable(is_image)
-        self.checksum_button.Enable(is_image and os.path.isfile(self.image_path))
+        self.image_mode_choice.Enable(is_image and not self.installing)
+        self.select_button.Enable(is_image and not self.installing)
+        self.checksum_button.Enable(is_image and os.path.isfile(self.image_path) and not self.installing)
+
+        if self.installing:
+            self.update_start_state()
+            return
 
         if not is_image:
-            self.filesystem_choice.Enable(True)
+            self.image_mode_choice.SetStringSelection(IMAGE_STANDARD)
+            self.apply_mode_controls(False)
+        else:
+            self.apply_mode_controls(self.image_mode_choice.GetValue() == IMAGE_DD)
 
         self.update_start_state()
+
+    def on_image_mode_changed(self, __):
+        self.apply_mode_controls(self.image_mode_choice.GetValue() == IMAGE_DD)
+
+    def apply_mode_controls(self, raw_mode):
+        state = core.format_controls_for_mode(raw_mode)
+        self.raw_mode = state["format_locked"]
+        enabled = not self.installing
+
+        locked_controls = (self.scheme_choice, self.target_system_choice, self.filesystem_choice,
+                           self.cluster_choice, self.label_field, self.win11_bypass)
+
+        if self.raw_mode:
+            current = self.filesystem_choice.GetValue()
+            if current in self.filesystem_items:
+                self.last_standard_filesystem = current
+            self.filesystem_choice.SetItems([state["filesystem_display"]])
+            self.filesystem_choice.SetSelection(0)
+            for control in locked_controls:
+                control.Enable(False)
+            return
+
+        if (self.filesystem_choice.GetCount() == 1 and
+                self.filesystem_choice.GetValue() not in self.filesystem_items):
+            self.filesystem_choice.SetItems(self.filesystem_items)
+            selection = (self.last_standard_filesystem
+                         if self.last_standard_filesystem in self.filesystem_items
+                         else self.filesystem_items[0])
+            self.filesystem_choice.SetStringSelection(selection)
+
+        for control in locked_controls:
+            control.Enable(enabled)
+
+        self.apply_cluster_items(self.filesystem_choice.GetValue())
+
+    def apply_cluster_items(self, filesystem):
+        if filesystem == "FAT":
+            self.cluster_choice.SetItems(["Default", "512", "1024", "2048", "4096", "8192", "16384", "32768"])
+        else:
+            self.cluster_choice.SetItems(CLUSTER_SIZES)
+        self.cluster_choice.SetStringSelection("Default")
 
     def on_select_image(self, __):
         start_directory = self.last_directory or utils.desktop_user_home()
@@ -783,6 +820,7 @@ class MainPanel(theme.AppSurface):
         self.last_directory = os.path.dirname(self.image_path)
         dialog.Destroy()
 
+        self.image_info = None
         self.boot_choice.SetStringSelection(BOOT_IMAGE)
         self.checksum_button.Enable(True)
         self.set_status(_("Analyzing image..."))
@@ -796,6 +834,7 @@ class MainPanel(theme.AppSurface):
         self.on_boot_choice_changed(None)
 
     def apply_image_info(self, info):
+        info = info or {}
         self.image_info = info
 
         label = os.path.splitext(os.path.basename(self.image_path))[0]
@@ -803,25 +842,40 @@ class MainPanel(theme.AppSurface):
         if label:
             self.label_field.SetValue(label)
 
-        if info.get("is_windows"):
-            filesystems = [self.filesystem_choice.GetString(index)
-                           for index in range(self.filesystem_choice.GetCount())]
+        plan = core.plan_for_image(info, wimlib_available=core.find_wim_split_command() is not None)
+        self.uefi_ntfs_required = bool(plan.get("uefi_ntfs"))
 
-            if info.get("install_wim_size", 0) > (2 ** 32) - 1:
-                if "NTFS" in filesystems:
-                    self.filesystem_choice.SetStringSelection("NTFS")
-                    self.append_log(_("The image contains a file larger than 4 GiB, NTFS selected."))
+        if plan.get("image_option") == core.IMAGE_OPTION_DD:
+            self.image_mode_choice.SetStringSelection(IMAGE_DD)
+            self.apply_mode_controls(True)
+            self.append_log(_("Hybrid image detected: DD image mode."))
+        elif plan.get("image_option") == core.IMAGE_OPTION_STANDARD and info.get("is_windows"):
+            self.image_mode_choice.SetStringSelection(IMAGE_STANDARD)
+            self.apply_mode_controls(False)
+            self.scheme_choice.SetStringSelection(plan.get("partition_scheme") or "GPT")
+            self.target_system_choice.SetStringSelection(
+                _("UEFI (non CSM)") if plan.get("target_system") == "UEFI" else _("BIOS (or UEFI-CSM)"))
 
-                self.append_log(_("FAT32 is still supported: install.wim will be split into .swm parts."))
-            elif "FAT" in filesystems:
-                self.filesystem_choice.SetStringSelection("FAT")
+            filesystem = plan.get("filesystem")
+            if filesystem in self.filesystem_items:
+                self.filesystem_choice.SetStringSelection(filesystem)
+                self.last_standard_filesystem = filesystem
+                self.apply_cluster_items(filesystem)
 
-            self.append_log(_("Detected a Windows image."))
+            image_kind = info.get("install_image") or "wim"
+            size = utils.convert_to_human_readable_format(info.get("install_size", 0))
+            if plan.get("split_wim"):
+                self.append_log(_("Windows image (install.wim {0}): FAT32, GPT, UEFI, .swm split.").format(size))
+            elif plan.get("uefi_ntfs"):
+                self.append_log(_("Windows image (install.{0} {1}): NTFS, GPT, UEFI, UEFI:NTFS enabled.").format(
+                    image_kind, size))
+            else:
+                self.append_log(_("Windows image (install.{0} {1}): FAT32, GPT, UEFI.").format(image_kind, size))
 
             if not info.get("has_efi_boot"):
                 self.append_log(_("Warning: no UEFI bootloader found inside the image."))
         else:
-            self.append_log(_("Detected a non-Windows image, DD image mode is usually the safe choice."))
+            self.append_log(_("Image type not identified: settings not changed."))
 
         self.set_status(_("READY"))
         self.update_start_state()
@@ -844,17 +898,15 @@ class MainPanel(theme.AppSurface):
             self.target_system_choice.SetStringSelection(_("BIOS (or UEFI-CSM)"))
 
     def on_filesystem_changed(self, __):
+        if self.raw_mode:
+            return
+
         filesystem = self.filesystem_choice.GetValue()
 
-        if filesystem == "FAT" and self.image_info and self.image_info.get("install_wim_size", 0) > (2 ** 32) - 1:
+        if filesystem == "FAT" and self.image_info and self.image_info.get("install_size", 0) > core.FAT32_MAX_FILE_SIZE:
             self.append_log(_("install.wim is larger than 4 GiB: it will be split with wimlib-imagex for FAT32."))
 
-        if filesystem == "FAT":
-            self.cluster_choice.SetItems(["Default", "512", "1024", "2048", "4096", "8192", "16384", "32768"])
-            self.cluster_choice.SetStringSelection("Default")
-        else:
-            self.cluster_choice.SetItems(CLUSTER_SIZES)
-            self.cluster_choice.SetStringSelection("Default")
+        self.apply_cluster_items(filesystem)
 
     def update_start_state(self):
         can_start = True
@@ -875,21 +927,23 @@ class MainPanel(theme.AppSurface):
         wx.CallAfter(self.status_label.SetLabel, text)
 
     def append_log(self, text):
-        if self.log_frame is not None and self.log_frame:
-            wx.CallAfter(self.log_frame.append, text)
-        else:
-            self.log_buffer.append(str(text))
+        wx.CallAfter(self._write_log, str(text))
+
+    def _write_log(self, line):
+        self.log_panel.AppendText(line.rstrip() + "\n")
+
+    def toggle_log(self, __=None):
+        shown = not self.log_panel.IsShown()
+        self.log_panel.Show(shown)
+        self.Layout()
+        if hasattr(self.__parent, "scroller"):
+            self.__parent.scroller.FitInside()
+            self.__parent.scroller.Layout()
+        if shown:
+            self.log_panel.ShowPosition(self.log_panel.GetLastPosition())
 
     def show_log(self, __=None):
-        if self.log_frame is None or not self.log_frame:
-            self.log_frame = LogFrame(self.__parent)
-            for line in self.log_buffer:
-                self.log_frame.append(line)
-            self.log_buffer = []
-            self.log_frame.Show()
-        else:
-            self.log_frame.Show()
-            self.log_frame.Raise()
+        self.toggle_log(__)
 
     def on_show_all_drive(self, __):
         self.refresh_devices()
@@ -956,7 +1010,10 @@ class MainPanel(theme.AppSurface):
                          wx.YES_NO | wx.ICON_WARNING | wx.NO_DEFAULT, self) != wx.YES:
             return
 
-        filesystem = self.filesystem_choice.GetValue()
+        if self.raw_mode:
+            filesystem = self.last_standard_filesystem or "FAT"
+        else:
+            filesystem = self.filesystem_choice.GetValue()
 
         if windows_backend.available():
             if image_mode == "DD":
@@ -1067,6 +1124,11 @@ class MainPanel(theme.AppSurface):
 
 
 def run():
+    try:
+        os.chdir(utils.desktop_user_home())
+    except OSError:
+        pass
+
     frame = MainFrame("WinISO", wx.DefaultPosition, wx.Size(820, 760))
     frame.SetMinSize(wx.Size(680, 520))
 
