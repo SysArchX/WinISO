@@ -293,13 +293,34 @@ class DialogAbout(wx.Dialog):
         notebook.SetBackgroundColour(theme.SURFACE)
         notebook.SetForegroundColour(theme.TEXT)
 
-        notebook.AddPage(PanelNoteBookAutors(notebook, wx.ID_ANY,
-                                             "slacka \nLin-Buo-Ren\nWaxyMocha",
-                                             data_directory + "winiso-logo.png",
-                                             "github.com/WoeUSB/WoeUSB-ng"), _("Authors"), True)
-        notebook.AddPage(PanelNoteBookAutors(notebook, wx.ID_ANY, "Colin GILLE / Congelli501",
-                                             data_directory + "c501-logo.png",
-                                             "www.congelli.eu"), _("Original WinUSB Developer"), False)
+        credits_panel = wx.Panel(notebook, wx.ID_ANY)
+        credits_panel.SetBackgroundColour(theme.SURFACE)
+        credits_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        credits = (
+            ("WinISO", _("Maintained by SysArchX"), "https://github.com/SysArchX/WinISO"),
+            ("WoeUSB-ng", _("Engine this fork started from: WaxyMocha, Lin-Buo-Ren, slacka and contributors"),
+             "https://github.com/WoeUSB/WoeUSB-ng"),
+            ("WinUSB", _("Original project: Colin GILLE / congelli501"), "https://github.com/congelli"),
+        )
+
+        for name, authors, url in credits:
+            heading = wx.StaticText(credits_panel, wx.ID_ANY, name)
+            heading.SetFont(theme.ui_font("heading", credits_panel))
+            heading.SetForegroundColour(theme.TEXT)
+            credits_sizer.Add(heading, 0, wx.LEFT | wx.RIGHT | wx.TOP, 16)
+
+            authors_label = wx.StaticText(credits_panel, wx.ID_ANY, authors)
+            authors_label.SetFont(theme.ui_font("body", credits_panel))
+            authors_label.SetForegroundColour(theme.MUTED)
+            credits_sizer.Add(authors_label, 0, wx.LEFT | wx.RIGHT | wx.TOP, 16)
+
+            link = wx.adv.HyperlinkCtrl(credits_panel, wx.ID_ANY, url.replace("https://", ""), url)
+            link.SetForegroundColour(theme.ACCENT)
+            credits_sizer.Add(link, 0, wx.LEFT | wx.RIGHT | wx.TOP | wx.BOTTOM, 16)
+
+        credits_panel.SetSizer(credits_sizer)
+        notebook.AddPage(credits_panel, _("Credits"), True)
 
         licence_str = _('''
             This file is part of WinISO.
@@ -339,36 +360,6 @@ class DialogAbout(wx.Dialog):
         self.Layout()
 
         ok_button.Bind(wx.EVT_BUTTON, lambda event: self.EndModal(wx.ID_OK))
-
-
-class PanelNoteBookAutors(wx.Panel):
-    def __init__(self, parent, ID=wx.ID_ANY, autherName="", imgName="", siteLink="", pos=wx.DefaultPosition,
-                 size=wx.DefaultSize, style=wx.TAB_TRAVERSAL):
-        super(PanelNoteBookAutors, self).__init__(parent, ID, pos, size, style)
-
-        self.SetBackgroundColour(theme.SURFACE)
-
-        sizer_note_book_autors = wx.BoxSizer(wx.VERTICAL)
-
-        auteur_static_text = wx.StaticText(self, wx.ID_ANY, autherName)
-        if theme.FONTS["body"] is not None:
-            auteur_static_text.SetFont(theme.FONTS["body"])
-        auteur_static_text.SetForegroundColour(theme.TEXT)
-        sizer_note_book_autors.Add(auteur_static_text, 0, wx.ALL, 8)
-
-        if siteLink != "":
-            autor_link = wx.adv.HyperlinkCtrl(self, wx.ID_ANY, siteLink, siteLink)
-            autor_link.SetForegroundColour(theme.ACCENT)
-            sizer_note_book_autors.Add(autor_link, 0, wx.LEFT | wx.BOTTOM, 8)
-
-        if imgName != "" and os.path.isfile(imgName):
-            img = wx.Image(imgName, wx.BITMAP_TYPE_PNG)
-            if img.GetWidth() > 320:
-                ratio = 320.0 / img.GetWidth()
-                img = img.Scale(320, int(img.GetHeight() * ratio), wx.IMAGE_QUALITY_HIGH)
-            sizer_note_book_autors.Add(wx.StaticBitmap(self, wx.ID_ANY, wx.Bitmap(img)), 0, wx.LEFT | wx.BOTTOM, 8)
-
-        self.SetSizer(sizer_note_book_autors)
 
 
 # ---------------------------------------------------------------------------

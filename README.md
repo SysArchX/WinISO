@@ -198,6 +198,7 @@ The suite covers the `lsblk` device filter (root/swap/home disks are blocked, re
 
 ## Credits
 
+* **WinISO** — maintained by [SysArchX](https://github.com/SysArchX)
 * [WoeUSB-ng](https://github.com/WoeUSB/WoeUSB-ng) by WaxyMocha, Lin-Buo-Ren, slacka and contributors — the engine this fork started from
 * [WoeUSB](https://github.com/slacka/WoeUSB) by slacka et al.
 * [WinUSB](https://github.com/congelli) by Colin GILLE / congelli501
