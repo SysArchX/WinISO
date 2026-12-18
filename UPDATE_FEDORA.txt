@@ -1,0 +1,21 @@
+WinISO - update the Fedora install
+==================================
+
+Run this block in a terminal to get the latest code (including the fix that
+opens the image chooser in your home folder instead of /root):
+
+cd WinISO && git pull && ./packaging/build_rpm.sh && sudo dnf install -y ./dist/winiso-0.5.0-1.*.noarch.rpm && sudo winisogui
+
+Step by step (same commands, one per line):
+
+cd WinISO
+git pull
+./packaging/build_rpm.sh
+sudo dnf install -y ./dist/winiso-0.5.0-1.*.noarch.rpm
+sudo winisogui
+
+Notes:
+- Run these commands from the folder where you cloned WinISO the first time.
+- If you are unsure where the folder is, run: find ~ -maxdepth 3 -name WinISO -type d
+- winisogui opens the graphical interface.
+- The image chooser now starts in your home folder (/home/SEU_USUARIO), not /root.
