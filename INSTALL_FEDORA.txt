@@ -1,0 +1,22 @@
+WinISO - install and run on Fedora
+===================================
+
+Copy this entire block into a terminal:
+
+sudo dnf install -y git rpm-build && git clone https://github.com/SysArchX/WinISO.git && cd WinISO && sudo ./packaging/install-deps.sh && ./packaging/build_rpm.sh && sudo dnf install -y ./dist/winiso-0.5.0-1.*.noarch.rpm && sudo winisogui
+
+Step by step (same commands, one per line):
+
+sudo dnf install -y git rpm-build
+git clone https://github.com/SysArchX/WinISO.git
+cd WinISO
+sudo ./packaging/install-deps.sh
+./packaging/build_rpm.sh
+sudo dnf install -y ./dist/winiso-0.5.0-1.*.noarch.rpm
+sudo winisogui
+
+Notes:
+- winisogui opens the graphical interface.
+- winiso is the terminal version.
+- If ntfs-3g is not found, enable RPM Fusion or run: sudo dnf install -y ntfsprogs
+- To run the terminal version: sudo winiso --help
