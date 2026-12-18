@@ -555,6 +555,7 @@ class MainPanel(theme.AppSurface):
 
         self.__parent = frame if frame is not None else parent.GetParent()
         self.image_path = ""
+        self.last_directory = ""
         self.image_info = None
         self.handler = None
         self.log_frame = None
@@ -768,7 +769,8 @@ class MainPanel(theme.AppSurface):
         self.update_start_state()
 
     def on_select_image(self, __):
-        dialog = wx.FileDialog(self, _("Please select a disk image"), wildcard=
+        start_directory = self.last_directory or utils.desktop_user_home()
+        dialog = wx.FileDialog(self, _("Please select a disk image"), defaultDir=start_directory, wildcard=
                                "Disk images (*.iso;*.img;*.vhd;*.gz;*.xz;*.zip)|*.iso;*.img;*.vhd;*.gz;*.xz;*.zip"
                                "|Iso images (*.iso)|*.iso;*.ISO|All files|*",
                                style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
@@ -778,6 +780,7 @@ class MainPanel(theme.AppSurface):
             return
 
         self.image_path = dialog.GetPath()
+        self.last_directory = os.path.dirname(self.image_path)
         dialog.Destroy()
 
         self.boot_choice.SetStringSelection(BOOT_IMAGE)

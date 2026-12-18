@@ -1,5 +1,6 @@
 import os
 import pathlib
+import pwd
 import re
 import shutil
 import subprocess
@@ -70,6 +71,38 @@ def detect_distro():
     except OSError:
         pass
     return values.get("ID", ""), values.get("ID_LIKE", "")
+
+
+def desktop_user_home():
+    """Return the desktop user's home even when the GUI runs as root.
+
+    Started with sudo or pkexec, $HOME becomes /root and the native file dialog
+    opens there, where the ISO files of the person at the desktop are missing.
+    SUDO_USER, PKEXEC_UID and SUDO_UID point back to the real user.
+    """
+    candidates = []
+    for variable in ("SUDO_USER", "PKEXEC_USER", "USER", "LOGNAME"):
+        value = os.environ.get(variable)
+        if value and value != "root":
+            candidates.append(value)
+    for variable in ("PKEXEC_UID", "SUDO_UID"):
+        value = os.environ.get(variable)
+        if value and value.isdigit():
+            candidates.append(int(value))
+
+    for candidate in candidates:
+        try:
+            entry = pwd.getpwnam(candidate) if isinstance(candidate, str) else pwd.getpwuid(candidate)
+        except KeyError:
+            continue
+        if entry.pw_dir and entry.pw_dir != "/root" and os.path.isdir(entry.pw_dir):
+            return entry.pw_dir
+
+    for entry in pwd.getpwall():
+        if entry.pw_uid >= 1000 and entry.pw_dir.startswith("/home/") and os.path.isdir(entry.pw_dir):
+            return entry.pw_dir
+
+    return os.path.expanduser("~")
 
 
 def detect_package_manager():
